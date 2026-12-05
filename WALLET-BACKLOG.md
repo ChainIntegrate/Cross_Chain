@@ -268,6 +268,14 @@ stays, marked "Done.", until those mentions are updated.
     - the log's explorer addresses as links (small, can go first).
     The privacy notices (the app's, the site's) say what the device keeps.
 
+17. **Choosing the browser wallet when there are several** (2026-12-05, from the maintainer: with Rabby
+    installed next to MetaMask, the Backup page's "connect" opened Rabby). The pages that sign with a browser
+    wallet (`up-backup.html`, `up-deploy-public.html`, `up-nft-receiver.html`, `up-publish-implementation.html`,
+    `up-test-operazione.html`, `up-wallet.html`, `gas-relay-page.js`) take the first wallet that announces
+    itself through EIP-6963 (LUKSO's left out), then `window.ethereum`. With two wallets, a short list
+    (the name and icon each wallet announces) when connecting, the choice remembered per page. Until then:
+    turn the other wallet off in `chrome://extensions` for the operation, then on again.
+
 ## Other pages
 
 1. **Done. The LUKSO authorization page: live tests, then the review** (2026-11-03). `up-authorize-lukso.html`
