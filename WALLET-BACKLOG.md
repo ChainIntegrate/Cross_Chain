@@ -276,6 +276,22 @@ stays, marked "Done.", until those mentions are updated.
     (the name and icon each wallet announces) when connecting, the choice remembered per page. Until then:
     turn the other wallet off in `chrome://extensions` for the operation, then on again.
 
+18. **The Backup page: the controllers' permissions, one by one** (2026-12-05, from the maintainer). Today
+    the page adds a backup with the same permissions as the controller that signs, a UP Wallet device with a
+    fixed daily-use set, renames and removes controllers; choosing single permissions is possible only in
+    LUKSO's own app, and only on LUKSO. Proposed, on every network:
+    - each controller's permissions listed in plain words, grouped (administration: CHANGEOWNER, ADDCONTROLLER,
+      EDITPERMISSIONS, the extensions; funds: TRANSFERVALUE, CALL, SUPER_*; data; signing; 4337), with its
+      allowed calls and data keys;
+    - editing a controller's permissions (EDITPERMISSIONS) and adding one with chosen permissions
+      (ADDCONTROLLER), with presets (administrator, daily use, read-only signer) and a custom choice;
+    - a warning that cannot be missed: ADDCONTROLLER or EDITPERMISSIONS alone is already full control (a
+      controller with EDITPERMISSIONS can give itself every permission; one with ADDCONTROLLER can add an
+      address of its own with every permission), so either one makes a key an administrator; a daily-use key
+      gets neither;
+    - a check that the UP keeps at least one administrator after the change, and the same simulation and
+      re-reading as today.
+
 ## Other pages
 
 1. **Done. The LUKSO authorization page: live tests, then the review** (2026-11-03). `up-authorize-lukso.html`
