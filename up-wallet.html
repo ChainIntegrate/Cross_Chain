@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-FgiVqoz97ukECvYfJ/VaSIoXdZsxt15bwaX+2xJ3KFg='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-kkcFkBCB7WpvRlrpNAlfFKgcjaj+ZsS6y4P44I66DnE='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -2669,7 +2669,10 @@ function setDecodeHelp(r) { decodeReport = r; fillDecodeHelp($("decodeHelp")); }
 function requestVerdict(rows) {
   const short = (m) => { const x = String(m).split("\n")[0].replace(/^[^\p{L}\p{N}"(]+/u, "").trim(); return x.length > 160 ? x.slice(0, 159) + "…" : x; };
   let danger = null, warn = null;
+  // The closing instructions ("Ready. Read the content above…") are written in yellow but are no finding.
+  const instructions = new Set(["readyToSendRelay", "readyToSend", "signReady"].map((k) => t(k)));
   for (const [msg, cls] of requestNotes) {
+    if (instructions.has(msg)) continue;
     if (!danger && (cls === "line-danger" || cls === "line-err")) danger = msg;
     else if (!warn && cls === "line-warn") warn = msg;
   }
