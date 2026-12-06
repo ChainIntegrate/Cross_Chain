@@ -291,8 +291,9 @@ stays, marked "Done.", until those mentions are updated.
       gets neither;
     - a check that the UP keeps at least one administrator after the change, and the same simulation and
       re-reading as today;
-    - **on LUKSO, signed with LUKSO's own wallet** (the Universal Profiles extension, or its app through
-      WalletConnect), as "Authorize on LUKSO" does: the change sent as a transaction of the UP to itself
+    - **on LUKSO, also signed with LUKSO's own wallet** (the Universal Profiles extension, or its app through
+      WalletConnect), as "Authorize on LUKSO" does, besides MetaMask and Rabby, which stay offered on LUKSO
+      too (the wallet list of item 17): the change sent as a transaction of the UP to itself
       (`setDataBatch`), after checking that the controller behind the wallet has ADDCONTROLLER and
       EDITPERMISSIONS; no genesis key imported into MetaMask. Today the page leaves LUKSO's wallet out and
       needs a plain account (MetaMask, Rabby) that is an administrator. UP Wallet's keys stay daily-use keys:
