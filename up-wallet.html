@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-IvS7doci3XHYqex/pPqKfZtPfEDJ5A1oq6uJ3eyb3/E='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-db51d1xGPYse0AcWec/bolziLA98D23PPdnc/IvY4Tw='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -155,6 +155,8 @@
   .ov-usd { margin-left: auto; color: var(--text-dim); white-space: nowrap; font-weight: 400; }
   .ov-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 4px; }
   .ov-line { align-items: center; }
+  .ov-toggle { cursor: pointer; user-select: none; }
+  .ov-chev { width: 12px; color: var(--text-dim); }
   .ups-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
   .ups-row .ups-main { flex: 1; min-width: 0; }
   .ups-row .ups-name { font-weight: 700; overflow-wrap: anywhere; }
@@ -786,6 +788,10 @@ const I18N = {
     panelOverviewTitle: "Tutte le reti",
     overviewNote: "Cosa possiede la UP su ogni rete principale dove esiste, letto dalle reti e dagli indici (Alchemy o Blockscout), in sola lettura. Il valore in dollari è una stima: c'è solo per la valuta della rete (prezzo Chainlink), per l'USDC nativo di Circle e per gli euro digitali EURe ed EURC (cambio EUR/USD di Chainlink); gli altri token sono elencati senza prezzo e non entrano nel totale. I token segnalati come spam non sono contati.",
     ovRefresh: "Aggiorna", ovNoUp: "Imposta la UP nelle Impostazioni.",
+    ovReadingNet: "lettura…",
+    ovOpenAll: "Apri tutte le reti",
+    ovOpenHint: "Ogni rete mostra il saldo della sua valuta; aprila per leggere token, NFT, prezzi e posizioni. Si leggono solo le reti che apri.",
+    ovTotalOpen: (v) => `Totale stimato delle reti aperte (${v.n} di ${v.m} dove c'è la UP): valuta delle reti, USDC e stablecoin in euro`,
     ovReading: (v) => `Lettura delle reti: ${v.done} di ${v.total}…`,
     ovTotal: (v) => `≈ ${v.usd} USD`, ovTotalLabel: "Totale stimato (valuta delle reti, USDC e stablecoin in euro)",
     ovReadAt: (v) => `Letto alle ${v.time}. Per rileggere: Aggiorna.`,
@@ -1329,6 +1335,10 @@ const I18N = {
     panelOverviewTitle: "Every network",
     overviewNote: "What the UP holds on every main network where it exists, read from the networks and from the indexes (Alchemy or Blockscout), read only. The dollar value is an estimate: only for the network's currency (Chainlink price), Circle's native USDC and the euro stablecoins EURe and EURC (Chainlink's EUR/USD rate); other tokens are listed without a price and are not in the total. Tokens flagged as spam are not counted.",
     ovRefresh: "Refresh", ovNoUp: "Set the UP in Settings.",
+    ovReadingNet: "reading…",
+    ovOpenAll: "Open all networks",
+    ovOpenHint: "Each network shows its currency's balance; open it to read tokens, NFTs, prices and positions. Only the networks you open are read.",
+    ovTotalOpen: (v) => `Estimated total of the opened networks (${v.n} of the ${v.m} where the UP is): networks' currency, USDC and euro stablecoins`,
     ovReading: (v) => `Reading the networks: ${v.done} of ${v.total}…`,
     ovTotal: (v) => `≈ ${v.usd} USD`, ovTotalLabel: "Estimated total (networks' currency, USDC and euro stablecoins)",
     ovReadAt: (v) => `Read at ${v.time}. To read again: Refresh.`,
@@ -4784,6 +4794,36 @@ function openOverview() {
   if (!ethers.isAddress(raw)) { ovState = null; renderOverview(); return; }
   if (!ovState || ovState.up !== ethers.getAddress(raw) || ovState.test !== isTestnet(getNetwork())) readOverview(); else renderOverview();
 }
+// WALLET-BACKLOG 15: the overview first reads, on every network, only whether the UP is there and its balance
+// in the network's currency (public RPCs, which count per visitor). A network's tokens, NFTs, prices and
+// positions (Alchemy on most, with the site's key shared by every visitor) are read when its row is opened, and
+// kept until Refresh; "Open all" reads them all, as the overview did before.
+const ovTimeout = (p, ms, step = "") => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${step ? step + ": " : ""}timeout ${ms / 1000} s`)), ms))]);
+const ovProvider = (n) => new ethers.JsonRpcProvider(n.rpc, n.chainId || undefined, { staticNetwork: !!n.chainId, batchMaxCount: 1 });
+// The whole reading of one network (each step's timeout names the step, shown when it was not read).
+async function ovFull(up, n) {
+  const pv = ovProvider(n);
+  try {
+    if ((await ovTimeout(pv.getCode(up), 10000, "RPC")) === "0x") return { n, absent: true };
+    const a = await ovTimeout(AssetList.list(pv, up, n.key), 60000, "assets");
+    let price = null;
+    if (window.UsdPrice && n.chainId) price = await ovTimeout(UsdPrice.read(pv, n.chainId, ethers), 10000).catch(() => null);
+    let eur = null;
+    if (window.UsdPrice && OV_EUR[n.chainId] && UsdPrice.EUR_FEEDS) eur = await ovTimeout(UsdPrice.read(pv, n.chainId, ethers, { feeds: UsdPrice.EUR_FEEDS }), 10000).catch(() => null);
+    const pos = await ovTimeout(readPositions(pv, up, n, a), 30000).catch(() => null);
+    return { n, a, price, eur, pos };
+  } catch (e) { return { n, err: e.shortMessage || e.message }; }
+  finally { pv.destroy(); }
+}
+// The light pass: is the UP there, and its balance in the network's currency.
+async function ovLight(up, n) {
+  const pv = ovProvider(n);
+  try {
+    if ((await ovTimeout(pv.getCode(up), 10000, "RPC")) === "0x") return { absent: true };
+    return { native: await ovTimeout(pv.getBalance(up), 10000, "RPC") };
+  } catch (e) { return { err: e.shortMessage || e.message }; }
+  finally { pv.destroy(); }
+}
 async function readOverview() {
   const raw = $("upAddress").value.trim();
   if (!ethers.isAddress(raw)) { ovState = null; renderOverview(); return; }
@@ -4791,37 +4831,47 @@ async function readOverview() {
   const cur = getNetwork();
   const nets = (isTestnet(cur) ? TEST_NETS : MAIN_NETS).map((k) => NETWORKS.find((x) => x.key === k)).filter((n) => n && n.rpc);
   if (cur && cur.rpc && !nets.some((n) => n.key === cur.key)) nets.push(cur);
-  ovState = { up, test: isTestnet(cur), total: nets.length, results: [], at: null };
+  // The rows that were open stay open, read again.
+  const open = ovState && ovState.up === up ? ovState.open : new Set();
+  ovState = { up, test: isTestnet(cur), nets, total: nets.length, light: new Map(), full: new Map(), open, reading: new Set(), run, at: null };
   renderOverview();
-  // Each step's timeout names the step, shown with the network that was not read (where it stopped).
-  const timeout = (p, ms, step = "") => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${step ? step + ": " : ""}timeout ${ms / 1000} s`)), ms))]);
-  const one = async (n) => {
-    const pv = new ethers.JsonRpcProvider(n.rpc, n.chainId || undefined, { staticNetwork: !!n.chainId, batchMaxCount: 1 });
-    try {
-      if ((await timeout(pv.getCode(up), 10000, "RPC")) === "0x") return { n, absent: true };
-      const a = await timeout(AssetList.list(pv, up, n.key), 60000, "assets");
-      let price = null;
-      if (window.UsdPrice && n.chainId) price = await timeout(UsdPrice.read(pv, n.chainId, ethers), 10000).catch(() => null);
-      let eur = null;
-      if (window.UsdPrice && OV_EUR[n.chainId] && UsdPrice.EUR_FEEDS) eur = await timeout(UsdPrice.read(pv, n.chainId, ethers, { feeds: UsdPrice.EUR_FEEDS }), 10000).catch(() => null);
-      const pos = await timeout(readPositions(pv, up, n, a), 30000).catch(() => null);
-      return { n, a, price, eur, pos };
-    } catch (e) { return { n, err: e.shortMessage || e.message }; }
-    finally { pv.destroy(); }
-  };
   let next = 0;
   const worker = async () => {
     while (next < nets.length) {
-      const r = await one(nets[next++]);
+      const n = nets[next++];
+      const l = await ovLight(up, n);
       if (run !== ovRun) return;
-      ovState.results.push(r);
+      ovState.light.set(n.key, l);
       renderOverview();
+      if (ovState.open.has(n.key) && !l.absent && !l.err) ovOpenNet(n);
     }
   };
-  await Promise.all([worker(), worker()]);
+  await Promise.all([worker(), worker(), worker()]);
   if (run !== ovRun) return;
   ovState.at = new Date();
   renderOverview();
+}
+// Opening a row reads that network (once, until Refresh).
+async function ovOpenNet(n) {
+  const st = ovState;
+  if (!st) return;
+  st.open.add(n.key);
+  if (st.full.has(n.key) || st.reading.has(n.key)) { renderOverview(); return; }
+  st.reading.add(n.key);
+  renderOverview();
+  const r = await ovFull(st.up, n);
+  if (ovState !== st) return;
+  st.reading.delete(n.key);
+  st.full.set(n.key, r);
+  renderOverview();
+}
+async function ovOpenAll() {
+  const st = ovState;
+  if (!st) return;
+  const list = st.nets.filter((n) => { const l = st.light.get(n.key); return l && !l.absent && !l.err; });
+  let next = 0;
+  const worker = async () => { while (next < list.length && ovState === st) await ovOpenNet(list[next++]); };
+  await Promise.all([worker(), worker()]);
 }
 function ovUsdText(x) {
   if (x === null) return t("ovNoPrice");
@@ -4869,25 +4919,60 @@ function renderOverview() {
   box.textContent = "";
   const add = (tag, cls, text, parent = box) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
   if (!ovState) { add("span", "empty", t("ovNoUp")); return; }
-  const done = ovState.results;
-  const held = [], empty = [], absent = [], failed = [];
-  for (const r of done) {
-    if (r.err) failed.push(`${r.n.name} (${oneLine(r.err, 80)})`);
-    else if (r.absent) absent.push(r.n.name);
-    else { const l = ovLines(r); if (l.lines.length || l.spam) held.push({ r, ...l }); else empty.push(r.n.name); }
+  const st = ovState;
+  const present = [], absent = [], failed = [];
+  for (const n of st.nets) {
+    const l = st.light.get(n.key);
+    if (!l) continue;
+    if (l.absent) absent.push(n.name);
+    else if (l.err) failed.push(`${n.name} (${oneLine(l.err, 80)})`);
+    else present.push(n);
   }
-  const total = held.reduce((s, h) => s + h.usd, 0);
-  add("div", "ov-sub", t("ovTotalLabel"));
+  // The total of the networks read in full (opened).
+  let total = 0, readCount = 0;
+  const lines = new Map();
+  for (const n of present) {
+    const r = st.full.get(n.key);
+    if (!r || r.err || r.absent) continue;
+    const l = ovLines(r);
+    lines.set(n.key, l); total += l.usd; readCount++;
+  }
+  add("div", "ov-sub", t("ovTotalOpen", { n: readCount, m: present.length }));
   add("div", "ov-total", t("ovTotal", { usd: ovUsdText(total).replace(/ USD$/, "") }));
-  add("div", "ov-sub", ovState.at ? t("ovReadAt", { time: ovState.at.toLocaleTimeString(LANG === "it" ? "it-IT" : "en-US", { hour: "2-digit", minute: "2-digit" }) }) : t("ovReading", { done: done.length, total: ovState.total }));
-  held.sort((x, y) => y.usd - x.usd || y.lines.length - x.lines.length);
-  for (const h of held) {
+  add("div", "ov-sub", st.at ? t("ovReadAt", { time: st.at.toLocaleTimeString(LANG === "it" ? "it-IT" : "en-US", { hour: "2-digit", minute: "2-digit" }) }) : t("ovReading", { done: st.light.size, total: st.total }));
+  add("div", "ov-sub", t("ovOpenHint"));
+  if (present.some((n) => !st.full.has(n.key))) {
+    const all = add("button", "secondary small", t("ovOpenAll"));
+    all.type = "button"; all.style.cssText = "width:auto;margin:8px 0 0;";
+    all.addEventListener("click", () => ovOpenAll());
+  }
+  // Networks with something first: the read ones by value, then by their currency's balance.
+  present.sort((x, y) => ((lines.get(y.key) || {}).usd || 0) - ((lines.get(x.key) || {}).usd || 0)
+    || Number((st.light.get(y.key).native || 0n) > 0n) - Number((st.light.get(x.key).native || 0n) > 0n));
+  for (const n of present) {
     const card = add("div", "ov-net");
-    const head = add("div", "ov-head", undefined, card);
-    head.appendChild(netLogo(h.r.n.key, h.r.n.name));
-    add("span", "", h.r.n.name, head);
-    add("span", "ov-usd", h.usd > 0 ? "≈ " + ovUsdText(h.usd) : t("ovNoPrice"), head);
-    for (const [main, detail, v, full, th] of h.lines) {
+    const head = add("div", "ov-head ov-toggle", undefined, card);
+    head.setAttribute("role", "button"); head.tabIndex = 0;
+    const isOpen = st.open.has(n.key);
+    head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    add("span", "ov-chev", isOpen ? "▾" : "▸", head);
+    head.appendChild(netLogo(n.key, n.name));
+    add("span", "", n.name, head);
+    const l = lines.get(n.key);
+    const native = st.light.get(n.key).native;
+    const right = st.reading.has(n.key) ? t("ovReadingNet") : l ? (l.usd > 0 ? "≈ " + ovUsdText(l.usd) : t("ovNoPrice"))
+      : `${shortAmount(ethers.formatEther(native || 0n))} ${n.currency || ""}`.trim();
+    add("span", "ov-usd", right, head);
+    const toggle = () => { if (st.open.has(n.key)) { st.open.delete(n.key); renderOverview(); } else ovOpenNet(n); };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    if (!isOpen) continue;
+    const r = st.full.get(n.key);
+    if (!r) continue;
+    if (r.err) { add("div", "ov-sub line-warn", t("ovFailed", { list: `${n.name} (${oneLine(r.err, 80)})` }), card); continue; }
+    if (r.absent) { add("div", "ov-sub", t("ovAbsent", { list: n.name }), card); continue; }
+    if (!l.lines.length && !l.spam) { add("div", "ov-sub", t("ovNothing", { list: n.name }), card); continue; }
+    for (const [main, detail, v, full, th] of l.lines) {
       const line = add("div", "ov-line", undefined, card);
       if (full) line.title = full;
       // The token's image where there is one (AUDIT N-1: only IPFS and the indexes' own hosts load by
@@ -4903,16 +4988,15 @@ function renderOverview() {
       add("div", "ov-sub", detail, left);
       add("span", "ov-usd", v === null ? "—" : "≈ " + ovUsdText(v), line);
     }
-    if (h.usd > 0 && h.unpriced) add("div", "ov-sub", t("ovUnpriced"), card);
-    if (h.spam) add("div", "ov-sub", t("ovSpam", { n: h.spam }), card);
-    const ix = h.r.a.indexer;
+    if (l.usd > 0 && l.unpriced) add("div", "ov-sub", t("ovUnpriced"), card);
+    if (l.spam) add("div", "ov-sub", t("ovSpam", { n: l.spam }), card);
+    const ix = r.a.indexer;
     if (ix && ix.err) add("div", "ov-sub line-warn", t("ovIxFail", { ix: ix.kind === "alchemy" ? "Alchemy" : "Blockscout", err: oneLine(ix.err, 120) }), card);
     else if (ix && ix.fallback) add("div", "ov-sub line-warn", t("ixFallback", { err: oneLine(ix.fallback, 120) }), card);
     else if (ix) add("div", "ov-sub", t("ovIxSrc", { ix: ix.kind === "alchemy" ? "Alchemy" : "Blockscout" }), card);
     // Alchemy gave the tokens, and neither it nor Blockscout the NFTs (the extension's key gets none from Alchemy).
     if (ix && !ix.err && ix.nftErr && !ix.nftSource) add("div", "ov-sub line-warn", t("ovNftFail", { err: oneLine(ix.nftErr, 120) }), card);
   }
-  if (empty.length) add("div", "ov-sub", t("ovNothing", { list: empty.join(", ") }));
   if (absent.length) add("div", "ov-sub", t("ovAbsent", { list: absent.join(", ") }));
   if (failed.length) add("div", "ov-sub line-warn", t("ovFailed", { list: failed.join(", ") }));
 }
