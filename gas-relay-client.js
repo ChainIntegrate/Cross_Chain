@@ -324,7 +324,11 @@
     if (!block || !block.baseFeePerGas) return { maxFee: gasPrice, tip: gasPrice };
     const baseFee = BigInt(block.baseFeePerGas);
     const tip = gasPrice > baseFee ? gasPrice - baseFee : 0n;
-    return { maxFee: 2n * baseFee + tip, tip };
+    // The ceiling at 1.5 × the base fee plus the tip (WALLET-BACKLOG 10; was 2 ×): the EntryPoint charges the
+    // effective price, the maximum only bounds the paymaster's worst case, which must stay under its cap per
+    // operation. A base fee that rises more meanwhile only means preparing the operation again (the relayer
+    // refuses a maxFeePerGas under the current base fee). Within the signing service's bound (3 × base + tip).
+    return { maxFee: (3n * baseFee) / 2n + tip, tip };
   }
   // Same rule as the relayer (tools/relayer/relay.js), plus 15%: calldata cost of the packed operation,
   // plus the L1 data fee on OP-stack chains.

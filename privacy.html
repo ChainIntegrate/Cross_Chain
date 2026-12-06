@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-oHhASGuZGcn6eJ1fq9Kg0JsuneHLzDC1WYd4Msk8P0Q='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-NJgsVlMHhz45ZVSWhI9G8QL8gS9J2RY40l/ds044DgE='">
 <script src="theme.js"></script>
 <script src="site-ui.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -118,7 +118,7 @@ const I18N = {
   it: {
     pageTitle: "Privacy — Cross_Chain e UP Wallet — ChainIntegrate",
     h1: "Informativa sulla privacy",
-    subtitle: "Ultimo aggiornamento: 24 novembre 2026. Riguarda il sito crosschain-lukso.chainintegrate.it e le sue pagine, UP Wallet nella pagina web e nell'estensione del browser, il relayer del sito, il servizio che approva il gas sponsorizzato e l'abbonamento a pagamento. Per l'app Android c'è un'informativa a parte.",
+    subtitle: "Ultimo aggiornamento: 6 dicembre 2026. Riguarda il sito crosschain-lukso.chainintegrate.it e le sue pagine, UP Wallet nella pagina web e nell'estensione del browser, il relayer del sito, il servizio che approva il gas sponsorizzato e l'abbonamento a pagamento. Per l'app Android c'è un'informativa a parte.",
     langToggleBtn: "English",
     s1t: "1 · In breve",
     s1: `<ul>
@@ -130,7 +130,7 @@ const I18N = {
     s2t: "2 · Titolare del trattamento",
     s2: `ChainIntegrate, che sviluppa le pagine, l'estensione e l'app e gestisce il sito, il relayer e il servizio di gas sponsorizzato. Contatti: e-mail <a href="mailto:info@chainintegrate.it">info@chainintegrate.it</a>; anche Telegram (in fondo alla pagina) o una segnalazione su <a href="https://github.com/ChainIntegrate/Cross_Chain/issues" target="_blank" rel="noopener">GitHub</a>.`,
     s3t: "3 · Cosa resta nel tuo browser o dispositivo",
-    s3: `Nella memoria locale del browser (localStorage), mai inviati a ChainIntegrate: la lingua e il tema scelti, l'indirizzo della UP e la rete usati per ultimi, alcune preferenze delle pagine; nel wallet della pagina web, i dati delle sessioni WalletConnect con le dApp (chiavi temporanee del canale cifrato, indirizzo e rete presentati alla dApp). Nell'estensione UP Wallet anche: la chiave del dispositivo, solo cifrata (la sblocchi con la passkey o con la password), l'elenco dei siti che hai collegato e le loro autorizzazioni. Si cancellano dalle impostazioni del browser o togliendo l'estensione.`,
+    s3: `Nella memoria locale del browser (localStorage), mai inviati a ChainIntegrate: la lingua e il tema scelti, l'indirizzo della UP e la rete usati per ultimi, alcune preferenze delle pagine; nel wallet della pagina web, i dati delle sessioni WalletConnect con le dApp (chiavi temporanee del canale cifrato, indirizzo e rete presentati alla dApp) e l'elenco delle operazioni fatte da lì (le ultime 100 per UP: data, rete, tipo, sito, riassunto, hash ed esito; si cancella dalla sezione Attività). Nell'estensione UP Wallet anche: la chiave del dispositivo, solo cifrata (la sblocchi con la passkey o con la password), l'elenco dei siti che hai collegato e le loro autorizzazioni. Si cancellano dalle impostazioni del browser o togliendo l'estensione.`,
     s4t: "4 · Servizi di terzi con cui parla il tuo browser",
     s4: `Questi servizi ricevono le richieste direttamente dal tuo browser: vedono il tuo indirizzo IP e i dati della richiesta, e li trattano come titolari autonomi, secondo le loro informative. Alcuni hanno sede fuori dall'Unione europea (per esempio negli Stati Uniti).
     <ul>
@@ -185,7 +185,7 @@ const I18N = {
   en: {
     pageTitle: "Privacy — Cross_Chain and UP Wallet — ChainIntegrate",
     h1: "Privacy notice",
-    subtitle: "Last updated: 24 November 2026. It covers the website crosschain-lukso.chainintegrate.it and its pages, UP Wallet in the web page and in the browser extension, the site's relayer, the service that approves sponsored gas, and the paid subscription. The Android app has a notice of its own.",
+    subtitle: "Last updated: 6 December 2026. It covers the website crosschain-lukso.chainintegrate.it and its pages, UP Wallet in the web page and in the browser extension, the site's relayer, the service that approves sponsored gas, and the paid subscription. The Android app has a notice of its own.",
     langToggleBtn: "Italiano",
     s1t: "1 · In short",
     s1: `<ul>
@@ -197,7 +197,7 @@ const I18N = {
     s2t: "2 · Controller",
     s2: `ChainIntegrate, which develops the pages, the extension and the app and runs the website, the relayer and the sponsored gas service. Contact: e-mail <a href="mailto:info@chainintegrate.it">info@chainintegrate.it</a>; also Telegram (bottom of the page) or an issue on <a href="https://github.com/ChainIntegrate/Cross_Chain/issues" target="_blank" rel="noopener">GitHub</a>.`,
     s3t: "3 · What stays in your browser or device",
-    s3: `In the browser's local storage (localStorage), never sent to ChainIntegrate: the language and theme you chose, the UP address and network last used, a few page preferences; in the web page's wallet, the data of the WalletConnect sessions with dApps (the encrypted channel's temporary keys, the address and network shown to the dApp). In the UP Wallet extension also: the device key, only encrypted (you unlock it with the passkey or the password), the list of sites you connected and their permissions. They are deleted from the browser's settings or by removing the extension.`,
+    s3: `In the browser's local storage (localStorage), never sent to ChainIntegrate: the language and theme you chose, the UP address and network last used, a few page preferences; in the web page's wallet, the data of the WalletConnect sessions with dApps (the encrypted channel's temporary keys, the address and network shown to the dApp) and the list of the operations made from there (the last 100 per UP: date, network, kind, site, summary, hash and outcome; cleared from the Activity section). In the UP Wallet extension also: the device key, only encrypted (you unlock it with the passkey or the password), the list of sites you connected and their permissions. They are deleted from the browser's settings or by removing the extension.`,
     s4t: "4 · Third-party services your browser talks to",
     s4: `These services receive the requests directly from your browser: they see your IP address and the request's data, and process them as independent controllers, under their own policies. Some are based outside the European Union (for example in the United States).
     <ul>

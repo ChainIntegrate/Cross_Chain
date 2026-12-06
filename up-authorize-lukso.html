@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-vH2W+gVqvsjp9lcxzK8aQ0epRHyT9wJ4/KjHlmoA4lg='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-dM/BqX/KIqot/apUlhG08wEmWFSccRTAJPzJw7o+RNc='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -130,6 +130,8 @@
   <input type="text" id="deviceAddress" placeholder="0x...">
   <div id="linkRow" hidden>
     <div class="note" data-i18n-html="linkTailNote"></div>
+    <label for="linkHead" data-i18n="linkHeadLabel">Primi 8 caratteri dopo 0x</label>
+    <input type="text" id="linkHead" maxlength="8" autocomplete="off" spellcheck="false" placeholder="········">
     <label for="linkTail" data-i18n="linkTailLabel">Ultimi 8 caratteri</label>
     <input type="text" id="linkTail" maxlength="8" autocomplete="off" spellcheck="false" placeholder="········">
     <div class="note" id="linkTailState"></div>
@@ -214,7 +216,8 @@ const I18N = {
     deviceDivider: "— autorizza un dispositivo: app Android o estensione UP Wallet —",
     deviceNote: "L'indirizzo della chiave lo mostra l'app UP Wallet (pannello <b>\"Questo telefono\"</b>) o l'estensione UP Wallet (pannello <b>\"Questo computer\"</b>). Confrontalo carattere per carattere. Permessi dati: SUPER_CALL, SUPER_TRANSFERVALUE, SIGN, il gas pagato dal sito (4337) e la scrittura del solo profilo (SETDATA, limitato alla chiave <code>LSP3Profile</code>). Mai ADDCONTROLLER, EDITPERMISSIONS o estensioni.",
     deviceAddrLabel: "Indirizzo della chiave del dispositivo",
-    linkTailNote: () => `Il link porta l'indirizzo <code>${linkAddr ? linkAddr.slice(0, 10) : ""}…</code>. Chiunque può fare un link così: apri la tua app UP Wallet ("Questo telefono") o la tua estensione ("Questo computer") e <b>scrivi qui gli ultimi 8 caratteri</b> dell'indirizzo che ti mostra.`,
+    linkTailNote: "Chiunque può fare un link con un indirizzo dentro: apri la tua app UP Wallet (\"Questo telefono\") o la tua estensione (\"Questo computer\") e <b>scrivi qui i primi 8 caratteri dopo 0x e gli ultimi 8</b> dell'indirizzo che ti mostra. Se coincidono, l'indirizzo del link è il tuo.",
+    linkHeadLabel: "Primi 8 caratteri dopo 0x, dall'app o dall'estensione",
     linkTailLabel: "Ultimi 8 caratteri dell'indirizzo, dall'app o dall'estensione",
     linkTailOk: "✅ Corrisponde: l'indirizzo del link è quello del tuo dispositivo.",
     linkTailBad: "❌ Non corrisponde. Ricontrolla l'app o l'estensione: se è giusto, il link non è tuo e non va usato.",
@@ -321,7 +324,8 @@ const I18N = {
     deviceDivider: "— authorize a device: UP Wallet's Android app or extension —",
     deviceNote: "The key's address is shown by the UP Wallet app (panel <b>\"This phone\"</b>) or by the UP Wallet extension (panel <b>\"This computer\"</b>). Compare it character by character. Permissions given: SUPER_CALL, SUPER_TRANSFERVALUE, SIGN, gas paid by the site (4337) and writing the profile only (SETDATA, limited to the <code>LSP3Profile</code> key). Never ADDCONTROLLER, EDITPERMISSIONS or extensions.",
     deviceAddrLabel: "The device key's address",
-    linkTailNote: () => `The link carries the address <code>${linkAddr ? linkAddr.slice(0, 10) : ""}…</code>. Anyone can make such a link: open your UP Wallet app ("This phone") or your extension ("This computer") and <b>type here the last 8 characters</b> of the address it shows.`,
+    linkTailNote: "Anyone can make a link with an address in it: open your UP Wallet app (\"This phone\") or your extension (\"This computer\") and <b>type here the first 8 characters after 0x and the last 8</b> of the address it shows. If they match, the link's address is yours.",
+    linkHeadLabel: "First 8 characters after 0x, from the app or the extension",
     linkTailLabel: "Last 8 characters of the address, from the app or the extension",
     linkTailOk: "✅ It matches: the link's address is your device's.",
     linkTailBad: "❌ It does not match. Check the app or the extension again: if this is right, the link is not yours and must not be used.",
@@ -678,10 +682,12 @@ let linkAddr = null, linkOk = false;
 const fromLink = () => { const v = $("deviceAddress").value.trim(); return !!linkAddr && ethers.isAddress(v) && ethers.getAddress(v) === linkAddr; };
 function syncLink() {
   $("linkRow").hidden = !linkAddr || linkOk;
-  const typed = $("linkTail").value.trim().toLowerCase();
+  // The first 8 and the last 8 hex characters (64 bits, review of 2026-11-24 R13): a look-alike address with
+  // the same last 8 can be ground in minutes on a GPU, one with the same first and last 8 cannot.
+  const head = $("linkHead").value.trim().toLowerCase().replace(/^0x/, ""), typed = $("linkTail").value.trim().toLowerCase();
   const st = $("linkTailState");
-  if (!linkAddr || typed.length < 8) { st.textContent = ""; return; }
-  if (typed === linkAddr.slice(-8).toLowerCase()) {
+  if (!linkAddr || head.length < 8 || typed.length < 8) { st.textContent = ""; return; }
+  if (head === linkAddr.slice(2, 10).toLowerCase() && typed === linkAddr.slice(-8).toLowerCase()) {
     linkOk = true;
     $("deviceAddress").value = linkAddr;
     $("linkRow").hidden = true;
@@ -689,6 +695,7 @@ function syncLink() {
   } else { st.textContent = t("linkTailBad"); st.style.color = "var(--err)"; }
 }
 $("linkTail").addEventListener("input", syncLink);
+$("linkHead").addEventListener("input", syncLink);
 $("addDeviceBtn").addEventListener("click", async () => {
   if (busy) return;
   separator();

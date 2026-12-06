@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-MaEFwcKO1ilAb8qPhQN6XyGOAn695ydHt2FA1fY4BbU='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-NFXfZJlNEWZkVvTQdoR8bp36hf2iUpFfA1oyJxim8HI='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -87,6 +87,14 @@
   .modal-title { font-size: 16px; font-weight: 700; color: var(--warn); }
   .modal-sub { font-size: 12.5px; color: var(--text-dim); margin-top: 4px; line-height: 1.5; }
   .modal-body { padding: 12px 18px; overflow: auto; flex: 1; }
+  /* The verdict in large type at the top of the request window (WALLET-BACKLOG 7), and the reminder that
+     "Simulation only" does not apply to signatures (WALLET-BACKLOG 4). */
+  .modal-verdict { font-size: 17px; font-weight: 700; line-height: 1.4; padding: 10px 12px; border-radius: 8px; border: 1px solid; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .modal-verdict.v-ok { color: var(--ok); border-color: var(--ok); }
+  .modal-verdict.v-warn { color: var(--warn); border-color: var(--warn); }
+  .modal-verdict.v-danger { color: var(--err); border-color: var(--err); border-width: 2px; }
+  .modal-verdict-note { font-size: 12px; color: var(--text-dim); margin: 0 0 10px; }
+  .modal-simsign { font-size: 14px; font-weight: 700; color: var(--warn); border: 1px dashed var(--warn); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
   .modal-notes { font-family: monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
   .modal-foot { padding: 12px 18px 16px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
   .modal-foot button { margin-top: 0; }
@@ -147,6 +155,16 @@
   .ov-usd { margin-left: auto; color: var(--text-dim); white-space: nowrap; font-weight: 400; }
   .ov-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 4px; }
   .ov-line { align-items: center; }
+  .ov-toggle { cursor: pointer; user-select: none; }
+  /* WALLET-BACKLOG 16: what this device did, kept on it, with links to the explorer. */
+  .act-item { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+  .act-item .act-head { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+  .act-item .act-kind { font-weight: 700; }
+  .act-item .act-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .act-item a, .act-links a, #log a { color: var(--accent); }
+  .act-links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin: 6px 0 4px; }
+  .act-st-done { color: var(--ok); } .act-st-failed { color: var(--err); } .act-st-unknown, .act-st-sent { color: var(--warn); }
+  .ov-chev { width: 12px; color: var(--text-dim); }
   .ups-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
   .ups-row .ups-main { flex: 1; min-width: 0; }
   .ups-row .ups-name { font-weight: 700; overflow-wrap: anywhere; }
@@ -351,6 +369,14 @@
   <div id="log" class="line-dim"></div>
 </div>
 
+<div class="panel" data-view="activity">
+  <h2 data-i18n="actTitle">Operazioni fatte da qui</h2>
+  <div class="note" data-i18n="actNote"></div>
+  <div id="actLinks" class="act-links"></div>
+  <div id="actList"></div>
+  <button type="button" id="actClear" class="secondary small" data-i18n="actClear" style="width:auto;">Cancella questo elenco</button>
+</div>
+
 <div class="panel" data-view="send">
   <h2 data-i18n="panelSendTitle">6 · Invia dalla UP</h2>
   <div class="note" data-i18n-html="panelSendNote"></div>
@@ -452,6 +478,9 @@
       <div class="modal-sub" data-i18n="modalSub">Leggi tutto prima di decidere.</div>
     </div>
     <div class="modal-body">
+      <div class="modal-simsign" id="modalSimSign" hidden></div>
+      <div class="modal-verdict" id="modalVerdict"></div>
+      <div class="modal-verdict-note" id="modalVerdictNote"></div>
       <div class="modal-notes" id="modalNotes"></div>
       <div id="modalDetails"></div>
       <div id="modalDecodeHelp" class="decode-help" hidden></div>
@@ -775,6 +804,10 @@ const I18N = {
     panelOverviewTitle: "Tutte le reti",
     overviewNote: "Cosa possiede la UP su ogni rete principale dove esiste, letto dalle reti e dagli indici (Alchemy o Blockscout), in sola lettura. Il valore in dollari è una stima: c'è solo per la valuta della rete (prezzo Chainlink), per l'USDC nativo di Circle e per gli euro digitali EURe ed EURC (cambio EUR/USD di Chainlink); gli altri token sono elencati senza prezzo e non entrano nel totale. I token segnalati come spam non sono contati.",
     ovRefresh: "Aggiorna", ovNoUp: "Imposta la UP nelle Impostazioni.",
+    ovReadingNet: "lettura…",
+    ovOpenAll: "Apri tutte le reti",
+    ovOpenHint: "Ogni rete mostra il saldo della sua valuta; aprila per leggere token, NFT, prezzi e posizioni. Si leggono solo le reti che apri.",
+    ovTotalOpen: (v) => `Totale stimato delle reti aperte (${v.n} di ${v.m} dove c'è la UP): valuta delle reti, USDC e stablecoin in euro`,
     ovReading: (v) => `Lettura delle reti: ${v.done} di ${v.total}…`,
     ovTotal: (v) => `≈ ${v.usd} USD`, ovTotalLabel: "Totale stimato (valuta delle reti, USDC e stablecoin in euro)",
     ovReadAt: (v) => `Letto alle ${v.time}. Per rileggere: Aggiorna.`,
@@ -1013,6 +1046,8 @@ const I18N = {
     sessionActive: (v) => `✅ Sessione attiva con ${v.name} (${v.url}) — account presentato: ${v.acc} su chainId ${v.id}.`,
     sessionClosed: "Sessione chiusa.",
     sessionsDropped: "Rete o UP cambiata: sessioni WalletConnect chiuse. Ricollega la dApp.",
+    sessionsDroppedOthers: "Rete cambiata: le altre sessioni WalletConnect sono state chiuse.",
+    reqSwitchChecks: "i controlli sulla nuova rete non sono verdi (vedi pannello 3)",
     genericError: (v) => `Errore: ${v.err}`,
 
     // requests
@@ -1021,8 +1056,18 @@ const I18N = {
     reqCapabilities: "La dApp chiede le capacità del wallet (EIP-5792): risposta \"nessuna capacità speciale\" sulla rete della sessione. Le transazioni arrivano una alla volta, ognuna con i soliti controlli.",
     reqUnsupported: (v) => `Metodo non supportato, rifiutato: ${v.method}`,
     reqWrongChain: (v) => `❌ Richiesta sulla rete ${v.chain}, diversa da quella scelta (${v.exp}): rifiutata.`,
-    reqSwitchChain: (v) => `La dApp chiede di passare alla rete con chainId ${v.id}. Qui si usa una rete alla volta, ${v.net}: rifiutata. Nella dApp scegli ${v.net}; se invece ti serve l'altra rete, sceglila nel pannello 1 e ricollega.`,
+    reqSwitchChain: (v) => `La dApp chiede di passare alla rete con chainId ${v.id}. Rifiutata: la connessione resta su ${v.net}. Nella dApp scegli ${v.net}; se invece ti serve l'altra rete, sceglila nel pannello 1 e ricollega.`,
     reqSwitchTold: (v) => `Comunicato alla dApp che la rete collegata è ${v.net}.`,
+    proposalUnlisted: (v) => `La dApp non elenca ${v.net} (elenca: ${v.want}). Connessione approvata su ${v.net}, la rete del pannello 1, dove la UP c'è: se la dApp chiede di cambiare rete, la pagina te lo chiede.`,
+    reqSwitchWants: (v) => `La dApp chiede di passare a ${v.to}.`,
+    reqSwitchUnknown: "Questa rete non è tra quelle della pagina.",
+    reqSwitchNotListed: (v) => `La dApp non ha elencato ${v.to} quando si è collegata: la connessione resta sulla rete attuale.`,
+    reqSwitchNoRead: (v) => `Non riesco a leggere ${v.to} adesso: la connessione resta sulla rete attuale.`,
+    reqSwitchNoUp: (v) => `La UP non è distribuita su ${v.to}: la connessione resta sulla rete attuale.`,
+    reqSwitchAsk: (v) => `${v.site} chiede di spostare la connessione da ${v.from} a ${v.to}.\n\nIl pannello 1 passa a ${v.to}, il wallet che firma ti chiederà di cambiare rete e i controlli ripartono su ${v.to}.${v.others ? ` Le altre connessioni aperte (${v.others}) vengono chiuse.` : ""}\n\nProcedere?`,
+    reqSwitchNo: "Cambio di rete non accettato.",
+    reqSwitchFailed: (v) => `Cambio di rete non completato: ${v.err}. Connessioni chiuse: ricollega la dApp.`,
+    reqSwitchDone: (v) => `Connessione spostata su ${v.to}: la dApp è stata avvisata (chainChanged). Ogni richiesta ora si controlla su questa rete.`,
     dappRpcDown: (v) => `⚠️ Nota su ${v.dapp} su ${v.net}: per preparare le transazioni ${v.dapp} usa un suo nodo (${v.rpc}) che in questo momento non risponde alle pagine web (verificato ora da qui). Se premendo il pulsante della dApp non arriva nessuna richiesta a questo wallet, il blocco è in ${v.dapp}: la richiesta non parte nemmeno. Non dipende dal wallet né dalla UP; si può segnalare a chi gestisce ${v.dapp}.`,
     complianceLost: "❌ La verifica di compatibilità non è più verde (vedi pannello 3): richiesta rifiutata.",
     reqWrongFrom: (v) => `❌ La transazione non parte dalla UP (from = ${v.from}): rifiutata.`,
@@ -1071,9 +1116,18 @@ const I18N = {
     benqiMint: (v) => `BENQI: deposita ${v.amount} nel mercato di prestito (ricevi qiAVAX, che maturano interessi)`,
     benqiStake: (v) => `BENQI: mette in staking ${v.amount} (ricevi sAVAX, staking liquido)`,
     kBenqiGet: "La UP riceve",
+    benqiRedeem: (v) => `BENQI: preleva dal mercato di prestito restituendo ${v.amount}`,
+    benqiRedeemUnderlying: (v) => `BENQI: preleva ${v.amount} dal mercato di prestito`,
+    benqiBurnt: "restituiti",
+    kBenqiOut: "Corrisponde a circa",
+    benqiUnlock: (v) => `BENQI: chiede lo sblocco di ${v.amount} (staking liquido)`,
+    benqiUnlockRedeem: (v) => `BENQI: riscatta gli AVAX dello sblocco n. ${v.index}`,
+    benqiUpCannotReceive: "🛑 BENQI invia gli AVAX con un trasferimento a gas limitato che una Universal Profile non può ricevere: il prelievo fallisce dalla UP. Per riprendere gli AVAX manda prima i qiAVAX a un tuo indirizzo normale (MetaMask, Rabby) e preleva da lì (si può solo senza prestiti aperti su BENQI con questa UP).",
+    benqiRedeemNote: "ℹ️ La simulazione mostra se il prelievo riesce: da una UP di solito no, per il motivo sopra.",
+    benqiUnstakeNote: "ℹ️ Lo sblocco dura circa 15 giorni, poi c'è una finestra di 2 giorni per riscattare. Fallo da un tuo indirizzo normale: manda prima lì gli sAVAX. Se una UP possa ricevere gli AVAX del riscatto non è verificato.",
     benqiToUp: "✅ I token ricevuti vanno alla UP che fa la chiamata (queste funzioni non hanno un destinatario da indicare).",
-    benqiMintNote: "ℹ️ Per riprendere gli AVAX serve un'altra operazione della UP (redeem). Un deposito può fare da garanzia per prestiti: attento ai prestiti aperti con questa UP.",
-    benqiStakeNote: "ℹ️ sAVAX cresce di valore rispetto ad AVAX. Per riavere AVAX: richiesta di sblocco a BENQI con un periodo di attesa (circa 15 giorni), oppure scambio su un DEX al prezzo del momento.",
+    benqiMintNote: "ℹ️ I qiAVAX restano nella UP e maturano interessi. Per riprendere gli AVAX vedi l'avviso sopra: il prelievo si fa da un indirizzo normale. Un deposito può fare da garanzia per prestiti: attento ai prestiti aperti con questa UP.",
+    benqiStakeNote: "ℹ️ sAVAX cresce di valore rispetto ad AVAX. Per riavere AVAX: richiesta di sblocco a BENQI con un periodo di attesa (circa 15 giorni), da fare da un tuo indirizzo normale dopo avergli mandato gli sAVAX, oppure scambio su un DEX al prezzo del momento.",
     hupUpdate: (v) => `hup.social: modifica il contenuto #${v.id} (nuova versione: ${v.meta}, commenti ${v.comments ? "consentiti" : "chiusi"})`,
     hupEditorOk: "✅ La modifica è a nome della tua UP.",
     hupEditorOther: (v) => `🛑 La modifica sarebbe a nome di ${v.who}, non della tua UP: se non sai perché, rifiuta.`,
@@ -1237,6 +1291,35 @@ const I18N = {
     verifyBad: (v) => `❌ WalletConnect segnala il sito come non affidabile (${v.v}): richiesta rifiutata.`,
     verifyWarn: (v) => `⚠️ Verifica del dominio WalletConnect: ${v.v}. Non è confermato che la richiesta venga dal sito dichiarato.`,
     verifyOk: "✅ Verifica del dominio WalletConnect: VALID.",
+    verdictOk: "✅ Nessun avviso dai controlli del wallet",
+    actTitle: "Operazioni fatte da qui",
+    actNote: "Le transazioni, le operazioni con il gas pagato dal sito e le firme fatte da questo browser o da questa app (le ultime 100 per UP). Restano solo qui, non vengono inviate a nessuno. Per la cronologia completa, anche delle operazioni fatte da altri dispositivi, apri la UP sull'explorer.",
+    actClear: "Cancella questo elenco",
+    actClearAsk: "Cancellare da questo dispositivo l'elenco delle operazioni di questa UP? Sulla blockchain non cambia nulla.",
+    actEmpty: "Nessuna operazione fatta da qui per questa UP.",
+    actOpen: "Apri nell'explorer",
+    actWhole: (v) => `Tutta la cronologia su ${v.net} (explorer)`,
+    actKind_tx: "Transazione",
+    actKind_relay: "Operazione (gas pagato dal sito)",
+    actKind_sign: "Firma",
+    actSt_sent: "inviata",
+    actSt_done: "fatta",
+    actSt_failed: "fallita",
+    actSt_unknown: "esito non noto",
+    pickWalletTitle: "Con quale wallet firmi?", pickWalletSub: "Nel browser ci sono più wallet: scegli quello con il controller della UP. La scelta resta ricordata.",
+    pickWalletCancel: "Annulla", pickWalletLast: "ultimo usato",
+    ctSiwe: "Accesso a un sito (Sign-In with Ethereum, EIP-4361)", kSiweStatement: "Cosa dice il sito", kSiweSite: "Sito che chiede l'accesso",
+    kSiweAccount: "Account", kSiweUri: "Indirizzo (URI)", kSiweChain: "Rete (Chain ID)", kSiweIssued: "Creato il", kSiweExpires: "Scade il",
+    kSiweNotBefore: "Valido dal", kSiweNonce: "Nonce", kSiweRequest: "ID richiesta", kSiweResources: "Risorse", kSiweExact: "Testo firmato",
+    siweExact: "Mostra il testo esatto che si firma",
+    siweExpired: "⚠️ Questo accesso è già scaduto (Expiration Time passata): il sito lo rifiuterà.",
+    siweNotYet: "⚠️ Questo accesso vale solo più avanti (Not Before nel futuro).",
+    siweResOther: "⚠️ Alcune risorse non sono sul sito collegato (o il sito non è verificato da WalletConnect): restano testo, non link. Non aprirle se non sai cosa sono.",
+    verdictWarn: (v) => `⚠️ Da controllare: ${v.why}`,
+    verdictDanger: (v) => `🛑 Pericolo: ${v.why}`,
+    verdictUndecoded: "il wallet non sa decodificare la chiamata",
+    verdictNote: "Il riepilogo dice cosa hanno trovato i controlli qui sotto, non che la richiesta è sicura: leggi i dettagli.",
+    simSignReal: "⚠️ \"Solo simulazione\" non vale per le firme: questa è reale. Se premi \"Firma\", la UP firma davvero e il sito può usare la firma.",
     sign32Refused: "❌ Firma rifiutata: il messaggio è di 32 byte (un hash). Su ogni rete dove la UP ha il gas relay (ERC-4337), una firma di 32 byte del controller vale come autorizzazione a spendere dalla UP, e la firma non è legata a una rete: firmata qui, varrebbe anche là, e il sito potrebbe usarla per svuotare la UP. Per questo UP Wallet non firma mai hash per una dApp: le firme di hash si fanno solo dalle pagine di questo sito (UP Wallet e Iscrizione, con il relayer del sito).",
     signOpaque: "⚠️ Il contenuto NON è leggibile: è un hash o dati binari. Non puoi sapere cosa autorizzi. Se non sai esattamente a cosa serve, rifiuta.",
     signPermit: "⚠️⚠️ Questo messaggio sembra un PERMESSO A SPENDERE TOKEN (Permit/Permit2): chi lo riceve può spostare token della UP senza altre conferme. Firma solo se sai esattamente perché.",
@@ -1303,6 +1386,10 @@ const I18N = {
     panelOverviewTitle: "Every network",
     overviewNote: "What the UP holds on every main network where it exists, read from the networks and from the indexes (Alchemy or Blockscout), read only. The dollar value is an estimate: only for the network's currency (Chainlink price), Circle's native USDC and the euro stablecoins EURe and EURC (Chainlink's EUR/USD rate); other tokens are listed without a price and are not in the total. Tokens flagged as spam are not counted.",
     ovRefresh: "Refresh", ovNoUp: "Set the UP in Settings.",
+    ovReadingNet: "reading…",
+    ovOpenAll: "Open all networks",
+    ovOpenHint: "Each network shows its currency's balance; open it to read tokens, NFTs, prices and positions. Only the networks you open are read.",
+    ovTotalOpen: (v) => `Estimated total of the opened networks (${v.n} of the ${v.m} where the UP is): networks' currency, USDC and euro stablecoins`,
     ovReading: (v) => `Reading the networks: ${v.done} of ${v.total}…`,
     ovTotal: (v) => `≈ ${v.usd} USD`, ovTotalLabel: "Estimated total (networks' currency, USDC and euro stablecoins)",
     ovReadAt: (v) => `Read at ${v.time}. To read again: Refresh.`,
@@ -1539,6 +1626,8 @@ const I18N = {
     sessionActive: (v) => `✅ Session active with ${v.name} (${v.url}) — account presented: ${v.acc} on chainId ${v.id}.`,
     sessionClosed: "Session closed.",
     sessionsDropped: "Network or UP changed: WalletConnect sessions closed. Connect the dApp again.",
+    sessionsDroppedOthers: "Network changed: the other WalletConnect sessions were closed.",
+    reqSwitchChecks: "the checks on the new network are not green (see panel 3)",
     genericError: (v) => `Error: ${v.err}`,
 
     reqMethod: (v) => `Request from the dApp: ${v.method}`,
@@ -1546,8 +1635,18 @@ const I18N = {
     reqCapabilities: "The dApp asks for the wallet's capabilities (EIP-5792): answered \"no special capabilities\" on the session's network. Transactions come one at a time, each with the usual checks.",
     reqUnsupported: (v) => `Unsupported method, rejected: ${v.method}`,
     reqWrongChain: (v) => `❌ Request on network ${v.chain}, not the chosen one (${v.exp}): rejected.`,
-    reqSwitchChain: (v) => `The dApp asks to switch to chainId ${v.id}. This page uses one network at a time, ${v.net}: rejected. Choose ${v.net} in the dApp; if you need the other network instead, choose it in panel 1 and connect again.`,
+    reqSwitchChain: (v) => `The dApp asks to switch to chainId ${v.id}. Rejected: the connection stays on ${v.net}. Choose ${v.net} in the dApp; if you need the other network instead, choose it in panel 1 and connect again.`,
     reqSwitchTold: (v) => `The dApp was told that the connected network is ${v.net}.`,
+    proposalUnlisted: (v) => `The dApp does not list ${v.net} (it lists: ${v.want}). Connection approved on ${v.net}, the network of panel 1, where the UP exists: if the dApp asks to switch network, the page asks you.`,
+    reqSwitchWants: (v) => `The dApp asks to switch to ${v.to}.`,
+    reqSwitchUnknown: "This network is not one of the page's.",
+    reqSwitchNotListed: (v) => `The dApp did not list ${v.to} when it connected: the connection stays on the current network.`,
+    reqSwitchNoRead: (v) => `${v.to} cannot be read now: the connection stays on the current network.`,
+    reqSwitchNoUp: (v) => `The UP is not deployed on ${v.to}: the connection stays on the current network.`,
+    reqSwitchAsk: (v) => `${v.site} asks to move the connection from ${v.from} to ${v.to}.\n\nPanel 1 switches to ${v.to}, the signing wallet will ask you to switch network and the checks run again on ${v.to}.${v.others ? ` The other open connections (${v.others}) are closed.` : ""}\n\nProceed?`,
+    reqSwitchNo: "Network change not accepted.",
+    reqSwitchFailed: (v) => `Network change not completed: ${v.err}. Connections closed: connect the dApp again.`,
+    reqSwitchDone: (v) => `Connection moved to ${v.to}: the dApp was told (chainChanged). Every request is now checked on this network.`,
     dappRpcDown: (v) => `⚠️ Note on ${v.dapp} on ${v.net}: to prepare transactions ${v.dapp} uses its own node (${v.rpc}), which right now does not answer web pages (checked just now from here). If no request reaches this wallet when you press the dApp's button, the block is in ${v.dapp}: the request is never sent. It does not depend on the wallet or the UP; it can be reported to whoever runs ${v.dapp}.`,
     complianceLost: "❌ The compatibility check is no longer green (see panel 3): request rejected.",
     reqWrongFrom: (v) => `❌ The transaction does not come from the UP (from = ${v.from}): rejected.`,
@@ -1570,9 +1669,18 @@ const I18N = {
     benqiMint: (v) => `BENQI: deposit ${v.amount} into the lending market (you receive qiAVAX, which earn interest)`,
     benqiStake: (v) => `BENQI: stake ${v.amount} (you receive sAVAX, liquid staking)`,
     kBenqiGet: "The UP receives",
+    benqiRedeem: (v) => `BENQI: withdraw from the lending market by returning ${v.amount}`,
+    benqiRedeemUnderlying: (v) => `BENQI: withdraw ${v.amount} from the lending market`,
+    benqiBurnt: "returned",
+    kBenqiOut: "Worth about",
+    benqiUnlock: (v) => `BENQI: request the unlock of ${v.amount} (liquid staking)`,
+    benqiUnlockRedeem: (v) => `BENQI: redeem the AVAX of unlock no. ${v.index}`,
+    benqiUpCannotReceive: "🛑 BENQI sends AVAX with a gas-limited transfer that a Universal Profile cannot receive: the withdrawal fails from the UP. To get the AVAX back, first send the qiAVAX to an ordinary address of yours (MetaMask, Rabby) and withdraw from there (only possible with no open loan on BENQI with this UP).",
+    benqiRedeemNote: "ℹ️ The simulation shows whether the withdrawal succeeds: from a UP it usually does not, for the reason above.",
+    benqiUnstakeNote: "ℹ️ The unlock takes about 15 days, then there is a 2-day window to redeem. Do it from an ordinary address of yours: send the sAVAX there first. Whether a UP can receive the redemption's AVAX is not checked.",
     benqiToUp: "✅ The tokens received go to the UP making the call (these functions take no recipient).",
-    benqiMintNote: "ℹ️ Getting the AVAX back takes another operation of the UP (redeem). A deposit can back loans: mind any open loan with this UP.",
-    benqiStakeNote: "ℹ️ sAVAX grows in value against AVAX. To get AVAX back: an unlock request to BENQI with a waiting period (about 15 days), or a swap on a DEX at the current price.",
+    benqiMintNote: "ℹ️ The qiAVAX stay in the UP and earn interest. To get the AVAX back see the warning above: the withdrawal is done from an ordinary address. A deposit can back loans: mind any open loan with this UP.",
+    benqiStakeNote: "ℹ️ sAVAX grows in value against AVAX. To get AVAX back: an unlock request to BENQI with a waiting period (about 15 days), done from an ordinary address of yours after sending it the sAVAX, or a swap on a DEX at the current price.",
     hupUpdate: (v) => `hup.social: edit content #${v.id} (new version: ${v.meta}, comments ${v.comments ? "allowed" : "closed"})`,
     hupEditorOk: "✅ The edit is in the name of your UP.",
     hupEditorOther: (v) => `🛑 The edit would be in the name of ${v.who}, not your UP: unless you know why, reject it.`,
@@ -1735,6 +1843,35 @@ const I18N = {
     verifyBad: (v) => `❌ WalletConnect flags the site as untrusted (${v.v}): request rejected.`,
     verifyWarn: (v) => `⚠️ WalletConnect domain verification: ${v.v}. It is not confirmed that the request comes from the declared site.`,
     verifyOk: "✅ WalletConnect domain verification: VALID.",
+    verdictOk: "✅ No warning from the wallet's checks",
+    actTitle: "Operations made from here",
+    actNote: "The transactions, the operations with the gas paid by the site and the signatures made from this browser or this app (the last 100 per UP). They stay here only and are sent to nobody. For the whole history, operations made from other devices included, open the UP on the explorer.",
+    actClear: "Clear this list",
+    actClearAsk: "Clear from this device the list of this UP's operations? Nothing changes on the blockchain.",
+    actEmpty: "No operation made from here for this UP.",
+    actOpen: "Open in the explorer",
+    actWhole: (v) => `Whole history on ${v.net} (explorer)`,
+    actKind_tx: "Transaction",
+    actKind_relay: "Operation (gas paid by the site)",
+    actKind_sign: "Signature",
+    actSt_sent: "sent",
+    actSt_done: "done",
+    actSt_failed: "failed",
+    actSt_unknown: "outcome unknown",
+    pickWalletTitle: "Which wallet signs?", pickWalletSub: "There are several wallets in this browser: choose the one with the UP's controller. The choice is remembered.",
+    pickWalletCancel: "Cancel", pickWalletLast: "last used",
+    ctSiwe: "Sign-in to a site (Sign-In with Ethereum, EIP-4361)", kSiweStatement: "What the site says", kSiweSite: "Site asking for the sign-in",
+    kSiweAccount: "Account", kSiweUri: "Address (URI)", kSiweChain: "Network (Chain ID)", kSiweIssued: "Issued at", kSiweExpires: "Expires at",
+    kSiweNotBefore: "Valid from", kSiweNonce: "Nonce", kSiweRequest: "Request ID", kSiweResources: "Resources", kSiweExact: "Signed text",
+    siweExact: "Show the exact text that is signed",
+    siweExpired: "⚠️ This sign-in has already expired (Expiration Time passed): the site will refuse it.",
+    siweNotYet: "⚠️ This sign-in is valid only later (Not Before in the future).",
+    siweResOther: "⚠️ Some resources are not on the connected site (or the site is not verified by WalletConnect): they stay text, not links. Do not open them if you do not know what they are.",
+    verdictWarn: (v) => `⚠️ To check: ${v.why}`,
+    verdictDanger: (v) => `🛑 Danger: ${v.why}`,
+    verdictUndecoded: "the wallet cannot decode the call",
+    verdictNote: "The summary says what the checks below found, not that the request is safe: read the details.",
+    simSignReal: "⚠️ \"Simulation only\" does not apply to signatures: this one is real. If you press \"Sign\", the UP really signs and the site can use the signature.",
     sign32Refused: "❌ Signature refused: the message is 32 bytes (a hash). On every network where the UP has the gas relay (ERC-4337), a 32-byte signature by the controller is an authorization to spend from the UP, and the signature is not tied to a network: signed here, it would be valid there too, and the site could use it to drain the UP. So UP Wallet never signs a hash for a dApp: hash signatures are made only by this site's own pages (UP Wallet and Subscription, with the site relayer).",
     signOpaque: "⚠️ The content is NOT readable: it is a hash or binary data. You cannot know what you are authorising. Unless you know exactly what it is for, reject it.",
     signPermit: "⚠️⚠️ This message looks like a PERMISSION TO SPEND TOKENS (Permit/Permit2): whoever receives it can move the UP's tokens without further confirmation. Only sign if you know exactly why.",
@@ -1953,7 +2090,10 @@ function log(msg, cls) {
   if (toastDepth > 0 && msg && !/^—— /.test(msg)) { const f = String(msg).split("\n")[0]; $("busyMsg").textContent = f.length > 200 ? f.slice(0, 200) + "…" : f; }
   const l = document.createElement("div");
   if (cls) l.className = cls;
-  l.textContent = msg;
+  // An explorer address alone on its line is a link (WALLET-BACKLOG 16), opened outside the page.
+  if (/^https:\/\/[^\s"'<>]+$/.test(String(msg))) {
+    const a = document.createElement("a"); a.href = msg; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = msg; l.appendChild(a);
+  } else l.textContent = msg;
   if (cls === "line-err" || cls === "line-danger") {
     for (const e of $("log").querySelectorAll(".sticky-err")) e.classList.remove("sticky-err");
     l.classList.add("sticky-err");
@@ -2022,6 +2162,19 @@ function renderKv(boxId, rows, verdict) {
       const sum = document.createElement("summary"); sum.textContent = t("rawShow", { n: (String(v).length - 2) / 2 });
       const pre = document.createElement("pre"); pre.textContent = v;
       det.append(sum, pre); vd.appendChild(det);
+    } else if (opt?.exact) {
+      // The exact text that is signed, closed by default (a sign-in laid out above it: WALLET-BACKLOG 9).
+      const det = document.createElement("details");
+      const sum = document.createElement("summary"); sum.textContent = t("siweExact");
+      const pre = document.createElement("pre"); pre.textContent = v;
+      det.append(sum, pre); vd.appendChild(det);
+    } else if (opt?.links) {
+      // Links: an <a> only where allowed (opt.links[i].ok), opened in a new tab without the referrer; text otherwise.
+      opt.links.forEach((l, i) => {
+        if (i) vd.appendChild(document.createElement("br"));
+        if (l.ok) { const a = document.createElement("a"); a.href = l.href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = l.href; vd.appendChild(a); }
+        else vd.appendChild(document.createTextNode(l.href));
+      });
     } else if (opt?.block) { const pre = document.createElement("pre"); pre.textContent = v; vd.appendChild(pre); }
     else vd.textContent = v;
     grid.appendChild(kd); grid.appendChild(vd);
@@ -2147,10 +2300,57 @@ const discoveredProviders = [];
 window.addEventListener("eip6963:announceProvider", (e) => discoveredProviders.push(e.detail));
 window.dispatchEvent(new Event("eip6963:requestProvider"));
 
+// The signing wallet (WALLET-BACKLOG 17): the only one announced (LUKSO's left out: the signer here is a
+// controller's own account), or, with several (MetaMask and Rabby, say), the one chosen in a small window, by the
+// name and icon it announces; remembered in this browser. In the extension and the app there is one: the key.
+const SIGNER_WALLET_KEY = "upwallet.signerWallet";
+async function chooseSignerWallet() {
+  const list = [], seen = new Set();
+  for (const d of discoveredProviders) {
+    if (!d || !d.provider || seen.has(d.provider) || /lukso|universal profile/i.test(String(d.info && d.info.name))) continue;
+    seen.add(d.provider);
+    list.push({ provider: d.provider, name: String(d.info.name || "?").slice(0, 60), rdns: String(d.info.rdns || d.info.name || ""), icon: String(d.info.icon || "") });
+  }
+  if (!list.length && window.ethereum && window.ethereum !== window.lukso) return window.ethereum;
+  if (list.length < 2) return list[0] ? list[0].provider : null;
+  let last = null;
+  try { last = localStorage.getItem(SIGNER_WALLET_KEY); } catch (e) { /* no storage */ }
+  list.sort((a, b) => (b.rdns === last) - (a.rdns === last));
+  const back = document.createElement("div");
+  back.className = "modal-backdrop";
+  const box = document.createElement("div"); box.className = "modal"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+  const head = document.createElement("div"); head.className = "modal-head";
+  const title = document.createElement("div"); title.className = "modal-title"; title.textContent = t("pickWalletTitle");
+  const sub = document.createElement("div"); sub.className = "modal-sub"; sub.textContent = t("pickWalletSub");
+  head.append(title, sub);
+  const body = document.createElement("div"); body.className = "modal-body";
+  const foot = document.createElement("div"); foot.className = "modal-foot";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "secondary"; cancel.textContent = t("pickWalletCancel");
+  foot.appendChild(cancel);
+  box.append(head, body, foot); back.appendChild(box);
+  const chosen = await new Promise((done) => {
+    for (const w of list) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "secondary"; b.style.cssText = "display:flex;align-items:center;gap:10px;width:100%;margin:0 0 8px;text-align:left;";
+      // Only an inline image (data:): a wallet's icon never makes the page load something from elsewhere.
+      if (/^data:image\/(png|svg\+xml|webp|jpeg|gif)[;,]/i.test(w.icon)) { const im = document.createElement("img"); im.src = w.icon; im.alt = ""; im.style.cssText = "width:24px;height:24px;border-radius:6px;"; b.appendChild(im); }
+      b.appendChild(document.createTextNode(w.name + (w.rdns === last ? ` · ${t("pickWalletLast")}` : "")));
+      b.addEventListener("click", () => done(w));
+      body.appendChild(b);
+    }
+    cancel.addEventListener("click", () => done(null));
+    document.body.appendChild(back);
+    document.body.classList.add("modal-open");
+  });
+  back.remove();
+  if ($("requestModal").hidden) document.body.classList.remove("modal-open");
+  if (chosen) { try { localStorage.setItem(SIGNER_WALLET_KEY, chosen.rdns); } catch (e) { /* asked again next time */ } }
+  return chosen ? chosen.provider : null;
+}
+
 $("connectSigner").addEventListener("click", async () => {
-  let candidate = discoveredProviders.find(p => !/lukso|universal profile/i.test(p.info.name))?.provider;
-  if (!candidate && window.ethereum && window.ethereum !== window.lukso) candidate = window.ethereum;
-  if (!candidate) { setStatus("complianceBox", t("noSignerFound"), "line-err"); return; }
+  const candidate = await chooseSignerWallet();
+  if (!candidate) { if (!signerProvider) setStatus("complianceBox", t("noSignerFound"), "line-err"); return; }
   try {
     const accounts = await candidate.request({ method: "eth_requestAccounts" });
     signerAddress = accounts[0];
@@ -2378,10 +2578,19 @@ async function getWalletKit() {
   // Sessions restored from a previous visit may present another UP or network: close them.
   const { getSdkError } = window.WalletKitBundle;
   for (const s of Object.values(walletKit.getActiveSessions())) {
-    const acc = s.namespaces?.eip155?.accounts || [];
-    if (!compliance || acc.length !== 1 || acc[0].toLowerCase() !== `${compliance.caip}:${compliance.up}`.toLowerCase()) {
+    const acc = (s.namespaces?.eip155?.accounts || []).map((a) => a.toLowerCase());
+    // Kept only when every account is this UP and one is on panel 1's network (a session moved to another
+    // network inside the dApp lists the UP on each network it went through).
+    const same = compliance && acc.length && acc.every((a) => a.split(":")[2] === compliance.up.toLowerCase())
+      && acc.includes(`${compliance.caip}:${compliance.up}`.toLowerCase());
+    if (!same) {
       try { await walletKit.disconnectSession({ topic: s.topic, reason: getSdkError("USER_DISCONNECTED") }); } catch (e) { /* already gone */ }
-    } else sessionChain = compliance.caip;
+    } else {
+      sessionChain = compliance.caip;
+      if (acc.length > 1) {
+        try { await walletKit.emitSessionEvent({ topic: s.topic, chainId: sessionChain, event: { name: "chainChanged", data: "0x" + Number(compliance.chainId).toString(16) } }); } catch (e) { /* the dApp may be gone */ }
+      }
+    }
   }
   showSessions();
   return walletKit;
@@ -2392,23 +2601,27 @@ function showSessions() {
   $("disconnectBtn").disabled = sessions.length === 0;
   if (!sessions.length) { setStatus("wcStatus", t("wcIdle"), "empty"); return; }
   const s = sessions[sessions.length - 1];
-  const parts = (s.namespaces.eip155?.accounts?.[0] || "").split(":");
+  const accs = s.namespaces.eip155?.accounts || [];
+  const parts = (accs.find((a) => sessionChain && a.toLowerCase().startsWith(sessionChain + ":")) || accs[0] || "").split(":");
   setStatus("wcStatus", t("sessionActive", { name: oneLine(s.peer.metadata.name), url: oneLine(s.peer.metadata.url, 120), acc: parts[2] || "", id: parts[1] || "" }), "line-ok");
 }
 
-// Network or UP changed: the dApp would keep a stale account/chain, so close every session.
+// Network or UP changed: the dApp would keep a stale account/chain, so close every session; while a session
+// is moved to another network at the dApp's request (WALLET-BACKLOG 5), that one is kept.
+let sessionKeep = null;
 async function dropSessions() {
+  const keep = sessionKeep;
   if (pending) { const p = pending; clearPending(t("noRequest")); try { await respondError(p.topic, p.id, "Bridge settings changed", 5000); } catch (e) { /* ignore */ } }
   if (!walletKit) return;
-  const sessions = Object.values(walletKit.getActiveSessions());
+  const sessions = Object.values(walletKit.getActiveSessions()).filter((s) => s.topic !== keep);
   if (!sessions.length) return;
   const { getSdkError } = window.WalletKitBundle;
   for (const s of sessions) {
     try { await walletKit.disconnectSession({ topic: s.topic, reason: getSdkError("USER_DISCONNECTED") }); } catch (e) { /* already gone */ }
   }
-  sessionChain = null;
+  if (!keep) sessionChain = null;
   showSessions();
-  log(t("sessionsDropped"), "line-warn");
+  log(t(keep ? "sessionsDroppedOthers" : "sessionsDropped"), "line-warn");
 }
 
 $("pairBtn").addEventListener("click", async () => {
@@ -2487,6 +2700,9 @@ function describeProposal(params) {
   };
 }
 
+const WC_METHODS = ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "eth_signTypedData", "eth_signTypedData_v3", "eth_sign", "wallet_switchEthereumChain", "wallet_getCapabilities"];
+const WC_EVENTS = ["accountsChanged", "chainChanged"];
+
 async function onSessionProposal({ id, params, verifyContext }) {
   const { buildApprovedNamespaces, getSdkError } = window.WalletKitBundle;
   const raw = params.proposer.metadata || {};
@@ -2516,12 +2732,14 @@ async function onSessionProposal({ id, params, verifyContext }) {
       supportedNamespaces: {
         eip155: {
           chains: [c.caip],
-          methods: ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "eth_signTypedData", "eth_signTypedData_v3", "eth_sign", "wallet_switchEthereumChain", "wallet_getCapabilities"],
-          events: ["accountsChanged", "chainChanged"],
+          methods: WC_METHODS,
+          events: WC_EVENTS,
           accounts: [`${c.caip}:${c.up}`],
         },
       },
     });
+    // No network in common gives empty namespaces rather than an error: handled below like one.
+    if (!namespaces?.eip155?.accounts?.length) throw new Error("No network in common with the dApp");
     await walletKit.approveSession({ id, namespaces });
     sessionChain = c.caip;
     log(t("proposalApproved", { net: `${c.net.name} (${c.net.chainId})` }), "line-dim");
@@ -2536,6 +2754,21 @@ async function onSessionProposal({ id, params, verifyContext }) {
       .filter(([k]) => k.split(":")[0] === "eip155").flatMap(([k, v]) => v.chains || (k.includes(":") ? [k] : [])))];
     const wanted = (required.length ? required : optional).filter((x) => x !== c.caip);
     const known = wanted.map((x) => NETWORKS.find((n) => n.chainId && `eip155:${n.chainId}` === x));
+    // WALLET-BACKLOG 5: WalletConnect holds a wallet only to the networks a dApp requires. With none required
+    // (only some accepted), the session is approved on panel 1's network, where the UP was just checked; a
+    // dApp that then asks to switch gets the question below (onSessionRequest).
+    const onlyEip155 = Object.keys(params.requiredNamespaces || {}).every((k) => k.split(":")[0] === "eip155");
+    if (!required.length && onlyEip155 && wanted.length) {
+      try {
+        await walletKit.approveSession({ id, namespaces: { eip155: { chains: [c.caip], methods: WC_METHODS, events: WC_EVENTS, accounts: [`${c.caip}:${c.up}`] } } });
+        sessionChain = c.caip;
+        const name = (x, i) => known[i] ? `${known[i].name} (chainId ${known[i].chainId})` : `chainId ${x.split(":")[1]}`;
+        log(t("proposalUnlisted", { net: `${c.net.name} (${c.net.chainId})`, want: wanted.map(name).slice(0, 8).join(", ") }), "line-warn");
+        dappRpcNote(params.proposer?.metadata?.url, c.net);
+        showSessions();
+        return;
+      } catch (e2) { /* refused by the SDK: explained below as before */ }
+    }
     if (!wanted.length || (!required.length && optional.includes(c.caip))) log(t("proposalRejectedChains", { err: e.message }), "line-err");
     else {
       const name = (x, i) => known[i] ? `${known[i].name} (chainId ${known[i].chainId})` : `chainId ${x.split(":")[1]}`;
@@ -2613,9 +2846,38 @@ function fillDecodeHelp(box) {
 }
 function setDecodeHelp(r) { decodeReport = r; fillDecodeHelp($("decodeHelp")); }
 
+// The verdict at the top of the request window (WALLET-BACKLOG 7): the worst of this request's checks (its log
+// lines and its rows), in one line, in large type. Never "safe": it says what the checks found. A call the page
+// cannot decode is never without a warning; a site WalletConnect did not verify already is one (verifyWarn).
+function requestVerdict(rows) {
+  const short = (m) => { const x = String(m).split("\n")[0].replace(/^[^\p{L}\p{N}"(]+/u, "").trim(); return x.length > 160 ? x.slice(0, 159) + "…" : x; };
+  let danger = null, warn = null;
+  // The closing instructions ("Ready. Read the content above…") are written in yellow but are no finding.
+  const instructions = new Set(["readyToSendRelay", "readyToSend", "signReady"].map((k) => t(k)));
+  for (const [msg, cls] of requestNotes) {
+    if (instructions.has(msg)) continue;
+    if (!danger && (cls === "line-danger" || cls === "line-err")) danger = msg;
+    else if (!warn && cls === "line-warn") warn = msg;
+  }
+  for (const [k, v, opt] of rows || []) {
+    if (!danger && opt && opt.cls === "err") danger = `${k}: ${v}`;
+    else if (!warn && opt && opt.cls === "warn") warn = `${k}: ${v}`;
+  }
+  if (!warn && decodeReport) warn = t("verdictUndecoded");
+  if (danger) return ["v-danger", t("verdictDanger", { why: short(danger) })];
+  if (warn) return ["v-warn", t("verdictWarn", { why: short(warn) })];
+  return ["v-ok", t("verdictOk")];
+}
 // Opens the modal with the checks of this request, its details and the buttons.
 function showRequestModal(kind, title, rows, sendLabel) {
   $("modalTitle").textContent = title;
+  // "Simulation only" applies to transactions: a signature is always real (WALLET-BACKLOG 4).
+  $("modalSimSign").hidden = !(kind === "sign" && $("simulateOnly").checked);
+  $("modalSimSign").textContent = t("simSignReal");
+  const [vCls, vText] = requestVerdict(rows);
+  $("modalVerdict").className = "modal-verdict " + vCls;
+  $("modalVerdict").textContent = vText;
+  $("modalVerdictNote").textContent = t("verdictNote");
   const notes = $("modalNotes");
   notes.textContent = "";
   for (const [msg, cls] of requestNotes) {
@@ -2662,6 +2924,8 @@ async function onSessionRequest(event) {
     const wanted = parseInt(request.params?.[0]?.chainId, 16);
     if (sessionChain === `eip155:${wanted}`) return respondResult(topic, id, null);
     const net = NETWORKS.find((n) => sessionChain === `eip155:${n.chainId}`);
+    if (topic !== LOCAL_TOPIC && await moveSession(topic, wanted)) return respondResult(topic, id, null);
+    if (!walletKit || topic === LOCAL_TOPIC || !walletKit.getActiveSessions()[topic]) return respondError(topic, id, "Network change failed", 4001);
     log(t("reqSwitchChain", { id: wanted, net: net ? net.name : sessionChain }), "line-warn");
     // 4001 (refused), not 4902 (unknown network): with 4902 the dApp's library tries wallet_addEthereumChain,
     // which this wallet does not offer, and the dApp shows an obscure error instead of a refusal.
@@ -2710,6 +2974,74 @@ async function onSessionRequest(event) {
 
   if (request.method === "eth_sendTransaction") return handleSendTransaction(topic, id, c, request.params?.[0] || {}, validation, reject);
   return handleSignRequest(topic, id, c, request, validation, reject);
+}
+
+// WALLET-BACKLOG 5: a dApp asks, inside a session, to switch network. Offered only to a network of this page
+// that the dApp listed when connecting and where the UP has code; on the user's yes, panel 1 and the signing
+// wallet change network, the checks run again there, and the session gets the new network (WalletConnect's
+// update, which keeps the networks the dApp requires) and a chainChanged. Other sessions are closed, as with
+// any change of network. True when the session is on the new network.
+async function moveSession(topic, wanted) {
+  const s = walletKit.getActiveSessions()[topic];
+  const from = compliance;
+  const target = NETWORKS.find((n) => n.chainId === wanted && n.rpc && n.key);
+  if (!s || !from || !Number.isSafeInteger(wanted)) return false;
+  log(t("reqSwitchWants", { to: target ? `${target.name} (chainId ${wanted})` : `chainId ${wanted}` }), "line-dim");
+  if (!target) { log(t("reqSwitchUnknown"), "line-dim"); return false; }
+  const ns = [s.requiredNamespaces, s.optionalNamespaces].flatMap((x) => Object.entries(x || {}));
+  const listed = ns.filter(([k]) => k.split(":")[0] === "eip155").flatMap(([k, v]) => v.chains || (k.includes(":") ? [k] : []));
+  if (!listed.includes(`eip155:${wanted}`)) { log(t("reqSwitchNotListed", { to: target.name }), "line-dim"); return false; }
+  if (pending) { log(t("reqBusy"), "line-warn"); return false; }
+  let code = "0x";
+  try { code = await new ethers.JsonRpcProvider(target.rpc, wanted, { staticNetwork: true, batchMaxCount: 1 }).getCode(from.up); } catch (e) { code = null; }
+  if (code === null) { log(t("reqSwitchNoRead", { to: target.name }), "line-dim"); return false; }
+  if (code === "0x") { log(t("reqSwitchNoUp", { to: target.name }), "line-dim"); return false; }
+  const others = Object.keys(walletKit.getActiveSessions()).filter((k) => k !== topic).length;
+  if (!window.confirm(t("reqSwitchAsk", { site: sessionHost(topic) || "dApp", from: from.net.name, to: target.name, others }))) {
+    log(t("reqSwitchNo"), "line-dim");
+    return false;
+  }
+  sessionKeep = topic;
+  let c = null, err = "";
+  try {
+    $("networkFilter").value = "";
+    renderNetworkOptions("");
+    networkSelectEl.value = target.key;
+    networkSelectEl.dispatchEvent(new Event("change"));
+    // The signing wallet follows (its own confirmation); a refusal there leaves the checks to say so.
+    const hex = "0x" + wanted.toString(16);
+    try { await signerProvider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] }); }
+    catch (e) {
+      const unknown = e && (e.code === 4902 || e?.data?.originalError?.code === 4902 || /unrecognized|not been added|unknown chain|not supported/i.test(e.message || ""));
+      if (unknown) { try { await signerProvider.request({ method: "wallet_addEthereumChain", params: [addChainParams(target)] }); } catch (e2) { err = e2?.shortMessage || e2?.message || ""; } }
+      else err = e?.shortMessage || e?.message || "";
+    }
+    c = await freshCompliance();
+    if (c && (c.chainId !== wanted || c.up.toLowerCase() !== from.up.toLowerCase())) c = null;
+    if (c) {
+      const cur = walletKit.getActiveSessions()[topic];
+      if (!cur) throw new Error(t("sessionClosed"));
+      const eip = cur.namespaces.eip155 || {};
+      const acct = `${c.caip}:${c.up}`;
+      const namespaces = { ...cur.namespaces, eip155: { ...eip,
+        chains: [...new Set([...(eip.chains || []), c.caip])],
+        accounts: [...new Set([...(eip.accounts || []), acct])] } };
+      const { acknowledged } = await walletKit.updateSession({ topic, namespaces });
+      await Promise.race([acknowledged(), new Promise((r) => setTimeout(r, 8000))]).catch(() => {});
+      sessionChain = c.caip;
+      await walletKit.emitSessionEvent({ topic, chainId: c.caip, event: { name: "chainChanged", data: "0x" + wanted.toString(16) } });
+    }
+  } catch (e) { c = null; err = e?.shortMessage || e?.message || String(e); }
+  finally { sessionKeep = null; }
+  if (!c) {
+    log(t("reqSwitchFailed", { err: oneLine(err || t("reqSwitchChecks"), 200) }), "line-err");
+    await dropSessions();
+    return false;
+  }
+  log(t("reqSwitchDone", { to: `${c.net.name} (${c.chainId})` }), "line-ok");
+  dappRpcNote(s.peer?.metadata?.url, c.net);
+  showSessions();
+  return true;
 }
 
 // --- Transactions ---
@@ -2941,23 +3273,49 @@ async function describeBenqi(c, dapp, value, data, rows, warnings, to) {
   const sel = data.slice(0, 10).toLowerCase();
   const avax = `${ethers.formatEther(value)} AVAX`;
   const call = (sig, args = []) => c.provider.call({ to, data: new ethers.Interface([`function ${sig} view returns (uint256)`]).encodeFunctionData(sig.split("(")[0], args) }).then((r) => BigInt(r)).catch(() => null);
-  let op, est = null, note;
+  let op, est = null, note, params, out = false;
+  // One uint256 argument (redeem, redeemUnderlying, requestUnlock): read exactly, else not this call.
+  const arg = data.length === 74 ? BigInt("0x" + data.slice(10)) : null;
   if (dapp === "BENQI qiAVAX" && sel === "0x1249c58b" && data.length === 10) {
     op = t("benqiMint", { amount: avax });
     const rate = await call("exchangeRateStored()");
     if (rate && rate > 0n) est = `${ethers.formatUnits(value * 10n ** 18n / rate, 8)} qiAVAX`;
-    note = "benqiMintNote";
+    note = "benqiMintNote"; params = `mint() payable · value ${avax}`;
+  } else if (dapp === "BENQI qiAVAX" && (sel === "0xdb006a75" || sel === "0x852a12e3") && arg !== null) {
+    // WALLET-BACKLOG 11: the withdrawal, decoded, and said that it fails from a UP.
+    const rate = await call("exchangeRateStored()");
+    if (sel === "0xdb006a75") {
+      op = t("benqiRedeem", { amount: `${ethers.formatUnits(arg, 8)} qiAVAX` });
+      if (rate && rate > 0n) est = `${ethers.formatEther(arg * rate / 10n ** 18n)} AVAX`;
+      params = `redeem(uint256) · ${arg}`;
+    } else {
+      op = t("benqiRedeemUnderlying", { amount: `${ethers.formatEther(arg)} AVAX` });
+      if (rate && rate > 0n) est = `${ethers.formatUnits(arg * 10n ** 18n / rate, 8)} qiAVAX ${t("benqiBurnt")}`;
+      params = `redeemUnderlying(uint256) · ${arg}`;
+    }
+    note = "benqiRedeemNote"; out = true;
   } else if (dapp === "BENQI sAVAX" && sel === "0x5bcb2fc6" && data.length === 10) {
     op = t("benqiStake", { amount: avax });
     const sh = await call("getSharesByPooledAvax(uint256)", [value]);
     if (sh !== null) est = `${ethers.formatEther(sh)} sAVAX`;
-    note = "benqiStakeNote";
+    note = "benqiStakeNote"; params = `submit() payable · value ${avax}`;
+  } else if (dapp === "BENQI sAVAX" && sel === "0xc9d2ff9d" && arg !== null) {
+    op = t("benqiUnlock", { amount: `${ethers.formatEther(arg)} sAVAX` });
+    const av = await call("getPooledAvaxByShares(uint256)", [arg]);
+    if (av !== null) est = `${ethers.formatEther(av)} AVAX`;
+    note = "benqiUnstakeNote"; params = `requestUnlock(uint256) · ${arg}`; out = true;
+  } else if (dapp === "BENQI sAVAX" && sel === "0xdb006a75" && arg !== null) {
+    op = t("benqiUnlockRedeem", { index: arg.toString() });
+    note = "benqiUnstakeNote"; params = `redeem(uint256) · ${arg}`; out = true;
   } else return null;
   rows.push([t("kCall"), op, {}]);
-  if (est) rows.push([t("kBenqiGet"), `${est} ${t("vaultPreview")}`, {}]);
-  rows.push([t("kParams"), `${sel === "0x1249c58b" ? "mint()" : "submit()"} payable · value ${avax}`, { block: true }]);
+  if (est) rows.push([t(out ? "kBenqiOut" : "kBenqiGet"), `${est} ${t("vaultPreview")}`, {}]);
+  rows.push([t("kParams"), params, { block: true }]);
   rows.push([t("kRaw"), data, { raw: true }]);
-  warnings.push([t("benqiToUp"), "line-ok"]);
+  if (!out) warnings.push([t("benqiToUp"), "line-ok"]);
+  // The lending market sends AVAX with a transfer limited to 2,300 gas, which a UP (a proxy whose receive
+  // runs code) cannot take: said before depositing, and in red on a withdrawal.
+  if (dapp === "BENQI qiAVAX") warnings.push([t("benqiUpCannotReceive"), sel === "0x1249c58b" ? "line-warn" : "line-danger"]);
   warnings.push([t(note), "line-dim"]);
   return op;
 }
@@ -3467,6 +3825,64 @@ async function checkAfter(p, provider) {
   try { await p.after(provider); } catch (e) { /* the operation is confirmed; this is only an extra reading */ }
 }
 
+// ---- what this device did (WALLET-BACKLOG 16): kept in this browser or app only, never sent anywhere; the last
+// 100 per UP. Each entry: when, network, kind, the site that asked, a summary, the hash and the outcome.
+const ACT_KEY = "upwallet.activity.v1", ACT_MAX = 100;
+function actLoad() { try { const j = JSON.parse(localStorage.getItem(ACT_KEY) || "{}"); return j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch (e) { return {}; } }
+function actSave(all) { try { localStorage.setItem(ACT_KEY, JSON.stringify(all)); } catch (e) { /* full or off: shown this time only */ } }
+function actAdd(c, kind, site, summary, hash) {
+  const all = actLoad(), k = c.up.toLowerCase();
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const url = hash ? getExplorerUrl(c.net, EXPLORER_PATH, hash) : null;
+  all[k] = [{ id, at: Date.now(), chainId: c.chainId, net: c.net.name, kind, site: oneLine(site, 120), summary: oneLine(summary, 200), hash: hash || null, url: url || null, status: hash ? "sent" : "done" }].concat(all[k] || []).slice(0, ACT_MAX);
+  actSave(all); renderActivity();
+  return id;
+}
+function actSet(c, id, status) {
+  const all = actLoad(), list = all[c.up.toLowerCase()] || [];
+  const e = list.find((x) => x.id === id);
+  if (e) { e.status = status; actSave(all); renderActivity(); }
+}
+function renderActivity() {
+  const box = $("actList"), links = $("actLinks");
+  if (!box) return;
+  box.textContent = ""; links.textContent = "";
+  const raw = $("upAddress").value.trim();
+  if (!ethers.isAddress(raw)) { const d = document.createElement("div"); d.className = "empty"; d.textContent = t("ovNoUp"); box.appendChild(d); return; }
+  const up = ethers.getAddress(raw);
+  const list = actLoad()[up.toLowerCase()] || [];
+  // The whole history, whatever device or controller made it: the UP's page on each network's explorer.
+  const nets = new Map();
+  const cur = getNetwork(); if (cur && cur.chainId) nets.set(cur.chainId, cur);
+  for (const e of list) { const n = NETWORKS.find((x) => x.chainId === e.chainId); if (n && !nets.has(n.chainId)) nets.set(n.chainId, n); }
+  for (const n of nets.values()) {
+    const u = getExplorerUrl(n, "/address/", up);
+    if (!u) continue;
+    const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = t("actWhole", { net: n.name }); links.appendChild(a);
+  }
+  if (!list.length) { const d = document.createElement("div"); d.className = "empty"; d.textContent = t("actEmpty"); box.appendChild(d); }
+  for (const e of list) {
+    const it = document.createElement("div"); it.className = "act-item";
+    const head = document.createElement("div"); head.className = "act-head";
+    const kind = document.createElement("span"); kind.className = "act-kind"; kind.textContent = t("actKind_" + e.kind);
+    const st = document.createElement("span"); st.className = "act-st-" + e.status; st.textContent = t("actSt_" + e.status);
+    head.append(kind, st);
+    const sub = document.createElement("div"); sub.className = "act-sub";
+    sub.textContent = `${new Date(e.at).toLocaleString(LANG === "it" ? "it-IT" : "en-US")} · ${e.net} · ${e.site}`;
+    const sum = document.createElement("div"); sum.textContent = e.summary;
+    it.append(head, sub, sum);
+    if (e.url && /^https:\/\//.test(e.url)) { const a = document.createElement("a"); a.href = e.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = t("actOpen"); it.appendChild(a); }
+    box.appendChild(it);
+  }
+}
+$("actClear").addEventListener("click", () => {
+  const raw = $("upAddress").value.trim();
+  if (!ethers.isAddress(raw) || !window.confirm(t("actClearAsk"))) return;
+  const all = actLoad(); delete all[raw.toLowerCase()]; actSave(all); renderActivity();
+});
+$("upAddress").addEventListener("change", renderActivity);
+renderActivity();
+
 $("sendBtn").addEventListener("click", busyWrap(async () => {
   if (!pending || pending.kind !== "tx") return;
   if (!riskAccepted()) { log(t("ackRequired"), "line-err"); return; }
@@ -3497,9 +3913,11 @@ $("sendBtn").addEventListener("click", busyWrap(async () => {
       log(t("txSentSummaryRelay", { value: p.valueText, to: p.to }), "line-dim");
       const explorerUrl = getExplorerUrl(c.net, EXPLORER_PATH, hash);
       if (explorerUrl) log(explorerUrl, "line-dim");
+      const actId = actAdd(c, "relay", sessionPeer(p.topic), t("txSentSummaryRelay", { value: p.valueText, to: p.to }), hash);
       // From here the operation exists on-chain: never ask to repeat it.
       clearPending();
       const res = await GasRelayClient.waitResult(c.provider, hash, prep.hash, { log, fmt: fmtCur });
+      actSet(c, actId, res.success ? "done" : res.unknown ? "unknown" : "failed");
       try {
         if (res.success) await respondResult(p.topic, p.id, hash);
         else await respondError(p.topic, p.id, `Operation failed${res.why ? ": " + res.why : ""}`, 5000);
@@ -3513,6 +3931,7 @@ $("sendBtn").addEventListener("click", busyWrap(async () => {
     log(t("txSentSummary", { value: p.valueText, to: p.to }), "line-dim");
     const explorerUrl = getExplorerUrl(p.c.net, EXPLORER_PATH, sent.hash);
     if (explorerUrl) log(explorerUrl, "line-dim");
+    const actId = actAdd(p.c, "tx", sessionPeer(p.topic), t("txSentSummary", { value: p.valueText, to: p.to }), sent.hash);
     // From here the transaction exists on-chain: never report it as failed or ask to repeat it.
     clearPending();
     // The dApp tracks the transaction by its hash; the transaction is the wrapped one.
@@ -3520,6 +3939,7 @@ $("sendBtn").addEventListener("click", busyWrap(async () => {
     catch (e) { log(t("txNotDelivered", { err: e.message || String(e) }), "line-danger"); }
     log(t("waiting"), "line-dim");
     const receipt = await waitReceipt(p.c.provider, sent.hash, signer.provider);
+    actSet(p.c, actId, !receipt ? "unknown" : receipt.status === 1 ? "done" : "failed");
     if (!receipt) log(t("txUnknown"), "line-warn");
     else if (receipt.status === 1) { log(t("txOk"), "line-ok"); await checkAfter(p, p.c.provider); }
     else log(t("txFailed"), "line-err");
@@ -3541,6 +3961,66 @@ function readableText(bytes) {
 // The site's own address, as the dApp declared it, can be trusted for a green "same site" only when WalletConnect
 // verified it (VALID); otherwise the match is said in amber (AUDIT 2026-11-04 CC-06). A mismatch is always red.
 // Sign-In with Ethereum (EIP-4361): the domain must be the connected site's.
+// A sign-in message (EIP-4361, "Sign-In with Ethereum"), read field by field, or null when the text is not
+// one. Only for showing it (WALLET-BACKLOG 9): what is signed is always the exact text.
+function parseSiwe(text) {
+  const lines = String(text).split("\n");
+  const head = (lines[0] || "").match(/^(?:([a-z][a-z0-9+.-]*):\/\/)?([^\s/]+) wants you to sign in with your Ethereum account:$/i);
+  if (!head || !/^0x[0-9a-fA-F]{40}$/.test((lines[1] || "").trim())) return null;
+  const out = { scheme: head[1] || "", domain: head[2], address: lines[1].trim(), statement: "", fields: {}, resources: [] };
+  let i = 2;
+  if (lines[i] === "") i++;
+  // The statement: the lines before the "URI:" field, up to an empty line.
+  const st = [];
+  while (i < lines.length && !/^URI: /.test(lines[i])) { if (lines[i] !== "") st.push(lines[i]); i++; }
+  out.statement = st.join("\n");
+  for (; i < lines.length; i++) {
+    const f = lines[i].match(/^(URI|Version|Chain ID|Nonce|Issued At|Expiration Time|Not Before|Request ID): (.*)$/);
+    if (f) { out.fields[f[1]] = f[2]; continue; }
+    if (lines[i] === "Resources:") { for (i++; i < lines.length && /^- /.test(lines[i]); i++) out.resources.push(lines[i].slice(2).trim()); i--; continue; }
+    if (lines[i] !== "") return null;   // something that is not EIP-4361: shown as plain text
+  }
+  return out.fields.URI && out.fields.Version && out.fields["Chain ID"] && out.fields.Nonce && out.fields["Issued At"] ? out : null;
+}
+// The rows of a sign-in, laid out: the statement first, then its fields; resources as links only on the
+// connected site's own domain when that site is verified (WALLET-BACKLOG 9); the exact text below, closed.
+function siweRows(siwe, text, topic, c, warnings, verified) {
+  const rows = [];
+  const host = topic === LOCAL_TOPIC ? "" : sessionHost(topic);
+  const net = NETWORKS.find((n) => n.chainId === Number(siwe.fields["Chain ID"]));
+  const when = (v) => { const d = Date.parse(v); return isNaN(d) ? oneLine(v, 40) : `${oneLine(v, 40)} (${new Date(d).toLocaleString(LANG === "it" ? "it-IT" : "en-US")})`; };
+  rows.push([t("kContentType"), t("ctSiwe"), {}]);
+  if (siwe.statement) rows.push([t("kSiweStatement"), siwe.statement, { block: true }]);
+  rows.push([t("kSiweSite"), siwe.scheme ? `${siwe.scheme}://${siwe.domain}` : siwe.domain, {}]);
+  rows.push([t("kSiweAccount"), siwe.address, { cls: siwe.address.toLowerCase() === c.up.toLowerCase() ? "" : "err" }]);
+  rows.push([t("kSiweUri"), oneLine(siwe.fields.URI, 200), {}]);
+  rows.push([t("kSiweChain"), `${siwe.fields["Chain ID"]}${net ? ` (${net.name})` : ""}`, { cls: Number(siwe.fields["Chain ID"]) === c.chainId ? "" : "warn" }]);
+  rows.push([t("kSiweIssued"), when(siwe.fields["Issued At"]), {}]);
+  const now = Date.now();
+  if (siwe.fields["Expiration Time"]) {
+    const exp = Date.parse(siwe.fields["Expiration Time"]);
+    rows.push([t("kSiweExpires"), when(siwe.fields["Expiration Time"]), { cls: !isNaN(exp) && exp < now ? "warn" : "" }]);
+    if (!isNaN(exp) && exp < now) warnings.push([t("siweExpired"), "line-warn"]);
+  }
+  if (siwe.fields["Not Before"]) {
+    const nb = Date.parse(siwe.fields["Not Before"]);
+    rows.push([t("kSiweNotBefore"), when(siwe.fields["Not Before"]), {}]);
+    if (!isNaN(nb) && nb > now + 2 * 60 * 1000) warnings.push([t("siweNotYet"), "line-warn"]);
+  }
+  rows.push([t("kSiweNonce"), oneLine(siwe.fields.Nonce, 80), {}]);
+  if (siwe.fields["Request ID"]) rows.push([t("kSiweRequest"), oneLine(siwe.fields["Request ID"], 120), {}]);
+  if (siwe.resources.length) {
+    const links = siwe.resources.slice(0, 20).map((r) => {
+      let ok = false;
+      try { const u = new URL(r); ok = u.protocol === "https:" && verified && !!host && u.host.toLowerCase() === host; } catch (e) { ok = false; }
+      return { href: oneLine(r, 300), ok };
+    });
+    rows.push([t("kSiweResources"), "", { links }]);
+    if (links.some((l) => !l.ok)) warnings.push([t("siweResOther"), "line-warn"]);
+  }
+  rows.push([t("kSiweExact"), text, { exact: true }]);
+  return rows;
+}
 function checkSiwe(text, topic, c, warnings, verified = true) {
   const m = text.match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?([^\s/]+) wants you to sign in with your Ethereum account:/i);
   if (!m) return;
@@ -3640,8 +4120,12 @@ async function handleSignRequest(topic, id, c, request, validation, reject) {
       hash = ethers.hashMessage(bytes);
       walletParams = ethers.hexlify(bytes);
       compare = text !== null ? text : ethers.hexlify(bytes);
-      rows.push([t("kContentType"), text !== null ? t("ctText") : t("ctOpaque"), { cls: text !== null ? "" : "warn" }]);
-      rows.push([t("kContent"), compare, { block: true }]);
+      const siwe = text !== null ? parseSiwe(text) : null;
+      if (siwe) rows.push(...siweRows(siwe, text, topic, c, warnings, topic === LOCAL_TOPIC || validation === "VALID"));
+      else {
+        rows.push([t("kContentType"), text !== null ? t("ctText") : t("ctOpaque"), { cls: text !== null ? "" : "warn" }]);
+        rows.push([t("kContent"), compare, { block: true }]);
+      }
       if (text === null) warnings.push([t("signOpaque"), "line-warn"]);
       else { const ok = topic === LOCAL_TOPIC || validation === "VALID"; checkSiwe(text, topic, c, warnings, ok); checkHupChat(text, topic, c, warnings, ok); checkCieLink(text, topic, c, warnings, Date.now(), ok); }
     } else {
@@ -3715,7 +4199,7 @@ async function handleSignRequest(topic, id, c, request, validation, reject) {
   // MetaMask shows the message again: compare. The phone key signs exactly what this window shows.
   if (!deviceKey()) log(t("signCompare", { c: compare }), "line-compare");
 
-  pending = { kind: "sign", topic, id, method: request.method, walletParams, hash, c };
+  pending = { kind: "sign", topic, id, method: request.method, walletParams, hash, c, compare };
   log(t("signReady"), "line-warn");
   showRequestModal("sign", t("actionTitleSign", { site: sessionPeer(topic) }), allRows);
 }
@@ -3753,6 +4237,7 @@ $("signBtn").addEventListener("click", async () => {
 
     await respondResult(p.topic, p.id, signature);
     log(t("signValid"), "line-ok");
+    actAdd(p.c, "sign", sessionPeer(p.topic), `${p.method}: ${oneLine(p.compare || "", 120)}`, null);
     clearPending();
   } catch (e) {
     await fail(t("genericError", { err: e.shortMessage || e.message }), "Signing failed");
@@ -4590,6 +5075,36 @@ function openOverview() {
   if (!ethers.isAddress(raw)) { ovState = null; renderOverview(); return; }
   if (!ovState || ovState.up !== ethers.getAddress(raw) || ovState.test !== isTestnet(getNetwork())) readOverview(); else renderOverview();
 }
+// WALLET-BACKLOG 15: the overview first reads, on every network, only whether the UP is there and its balance
+// in the network's currency (public RPCs, which count per visitor). A network's tokens, NFTs, prices and
+// positions (Alchemy on most, with the site's key shared by every visitor) are read when its row is opened, and
+// kept until Refresh; "Open all" reads them all, as the overview did before.
+const ovTimeout = (p, ms, step = "") => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${step ? step + ": " : ""}timeout ${ms / 1000} s`)), ms))]);
+const ovProvider = (n) => new ethers.JsonRpcProvider(n.rpc, n.chainId || undefined, { staticNetwork: !!n.chainId, batchMaxCount: 1 });
+// The whole reading of one network (each step's timeout names the step, shown when it was not read).
+async function ovFull(up, n) {
+  const pv = ovProvider(n);
+  try {
+    if ((await ovTimeout(pv.getCode(up), 10000, "RPC")) === "0x") return { n, absent: true };
+    const a = await ovTimeout(AssetList.list(pv, up, n.key), 60000, "assets");
+    let price = null;
+    if (window.UsdPrice && n.chainId) price = await ovTimeout(UsdPrice.read(pv, n.chainId, ethers), 10000).catch(() => null);
+    let eur = null;
+    if (window.UsdPrice && OV_EUR[n.chainId] && UsdPrice.EUR_FEEDS) eur = await ovTimeout(UsdPrice.read(pv, n.chainId, ethers, { feeds: UsdPrice.EUR_FEEDS }), 10000).catch(() => null);
+    const pos = await ovTimeout(readPositions(pv, up, n, a), 30000).catch(() => null);
+    return { n, a, price, eur, pos };
+  } catch (e) { return { n, err: e.shortMessage || e.message }; }
+  finally { pv.destroy(); }
+}
+// The light pass: is the UP there, and its balance in the network's currency.
+async function ovLight(up, n) {
+  const pv = ovProvider(n);
+  try {
+    if ((await ovTimeout(pv.getCode(up), 10000, "RPC")) === "0x") return { absent: true };
+    return { native: await ovTimeout(pv.getBalance(up), 10000, "RPC") };
+  } catch (e) { return { err: e.shortMessage || e.message }; }
+  finally { pv.destroy(); }
+}
 async function readOverview() {
   const raw = $("upAddress").value.trim();
   if (!ethers.isAddress(raw)) { ovState = null; renderOverview(); return; }
@@ -4597,37 +5112,47 @@ async function readOverview() {
   const cur = getNetwork();
   const nets = (isTestnet(cur) ? TEST_NETS : MAIN_NETS).map((k) => NETWORKS.find((x) => x.key === k)).filter((n) => n && n.rpc);
   if (cur && cur.rpc && !nets.some((n) => n.key === cur.key)) nets.push(cur);
-  ovState = { up, test: isTestnet(cur), total: nets.length, results: [], at: null };
+  // The rows that were open stay open, read again.
+  const open = ovState && ovState.up === up ? ovState.open : new Set();
+  ovState = { up, test: isTestnet(cur), nets, total: nets.length, light: new Map(), full: new Map(), open, reading: new Set(), run, at: null };
   renderOverview();
-  // Each step's timeout names the step, shown with the network that was not read (where it stopped).
-  const timeout = (p, ms, step = "") => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${step ? step + ": " : ""}timeout ${ms / 1000} s`)), ms))]);
-  const one = async (n) => {
-    const pv = new ethers.JsonRpcProvider(n.rpc, n.chainId || undefined, { staticNetwork: !!n.chainId, batchMaxCount: 1 });
-    try {
-      if ((await timeout(pv.getCode(up), 10000, "RPC")) === "0x") return { n, absent: true };
-      const a = await timeout(AssetList.list(pv, up, n.key), 60000, "assets");
-      let price = null;
-      if (window.UsdPrice && n.chainId) price = await timeout(UsdPrice.read(pv, n.chainId, ethers), 10000).catch(() => null);
-      let eur = null;
-      if (window.UsdPrice && OV_EUR[n.chainId] && UsdPrice.EUR_FEEDS) eur = await timeout(UsdPrice.read(pv, n.chainId, ethers, { feeds: UsdPrice.EUR_FEEDS }), 10000).catch(() => null);
-      const pos = await timeout(readPositions(pv, up, n, a), 30000).catch(() => null);
-      return { n, a, price, eur, pos };
-    } catch (e) { return { n, err: e.shortMessage || e.message }; }
-    finally { pv.destroy(); }
-  };
   let next = 0;
   const worker = async () => {
     while (next < nets.length) {
-      const r = await one(nets[next++]);
+      const n = nets[next++];
+      const l = await ovLight(up, n);
       if (run !== ovRun) return;
-      ovState.results.push(r);
+      ovState.light.set(n.key, l);
       renderOverview();
+      if (ovState.open.has(n.key) && !l.absent && !l.err) ovOpenNet(n);
     }
   };
-  await Promise.all([worker(), worker()]);
+  await Promise.all([worker(), worker(), worker()]);
   if (run !== ovRun) return;
   ovState.at = new Date();
   renderOverview();
+}
+// Opening a row reads that network (once, until Refresh).
+async function ovOpenNet(n) {
+  const st = ovState;
+  if (!st) return;
+  st.open.add(n.key);
+  if (st.full.has(n.key) || st.reading.has(n.key)) { renderOverview(); return; }
+  st.reading.add(n.key);
+  renderOverview();
+  const r = await ovFull(st.up, n);
+  if (ovState !== st) return;
+  st.reading.delete(n.key);
+  st.full.set(n.key, r);
+  renderOverview();
+}
+async function ovOpenAll() {
+  const st = ovState;
+  if (!st) return;
+  const list = st.nets.filter((n) => { const l = st.light.get(n.key); return l && !l.absent && !l.err; });
+  let next = 0;
+  const worker = async () => { while (next < list.length && ovState === st) await ovOpenNet(list[next++]); };
+  await Promise.all([worker(), worker()]);
 }
 function ovUsdText(x) {
   if (x === null) return t("ovNoPrice");
@@ -4675,25 +5200,60 @@ function renderOverview() {
   box.textContent = "";
   const add = (tag, cls, text, parent = box) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
   if (!ovState) { add("span", "empty", t("ovNoUp")); return; }
-  const done = ovState.results;
-  const held = [], empty = [], absent = [], failed = [];
-  for (const r of done) {
-    if (r.err) failed.push(`${r.n.name} (${oneLine(r.err, 80)})`);
-    else if (r.absent) absent.push(r.n.name);
-    else { const l = ovLines(r); if (l.lines.length || l.spam) held.push({ r, ...l }); else empty.push(r.n.name); }
+  const st = ovState;
+  const present = [], absent = [], failed = [];
+  for (const n of st.nets) {
+    const l = st.light.get(n.key);
+    if (!l) continue;
+    if (l.absent) absent.push(n.name);
+    else if (l.err) failed.push(`${n.name} (${oneLine(l.err, 80)})`);
+    else present.push(n);
   }
-  const total = held.reduce((s, h) => s + h.usd, 0);
-  add("div", "ov-sub", t("ovTotalLabel"));
+  // The total of the networks read in full (opened).
+  let total = 0, readCount = 0;
+  const lines = new Map();
+  for (const n of present) {
+    const r = st.full.get(n.key);
+    if (!r || r.err || r.absent) continue;
+    const l = ovLines(r);
+    lines.set(n.key, l); total += l.usd; readCount++;
+  }
+  add("div", "ov-sub", t("ovTotalOpen", { n: readCount, m: present.length }));
   add("div", "ov-total", t("ovTotal", { usd: ovUsdText(total).replace(/ USD$/, "") }));
-  add("div", "ov-sub", ovState.at ? t("ovReadAt", { time: ovState.at.toLocaleTimeString(LANG === "it" ? "it-IT" : "en-US", { hour: "2-digit", minute: "2-digit" }) }) : t("ovReading", { done: done.length, total: ovState.total }));
-  held.sort((x, y) => y.usd - x.usd || y.lines.length - x.lines.length);
-  for (const h of held) {
+  add("div", "ov-sub", st.at ? t("ovReadAt", { time: st.at.toLocaleTimeString(LANG === "it" ? "it-IT" : "en-US", { hour: "2-digit", minute: "2-digit" }) }) : t("ovReading", { done: st.light.size, total: st.total }));
+  add("div", "ov-sub", t("ovOpenHint"));
+  if (present.some((n) => !st.full.has(n.key))) {
+    const all = add("button", "secondary small", t("ovOpenAll"));
+    all.type = "button"; all.style.cssText = "width:auto;margin:8px 0 0;";
+    all.addEventListener("click", () => ovOpenAll());
+  }
+  // Networks with something first: the read ones by value, then by their currency's balance.
+  present.sort((x, y) => ((lines.get(y.key) || {}).usd || 0) - ((lines.get(x.key) || {}).usd || 0)
+    || Number((st.light.get(y.key).native || 0n) > 0n) - Number((st.light.get(x.key).native || 0n) > 0n));
+  for (const n of present) {
     const card = add("div", "ov-net");
-    const head = add("div", "ov-head", undefined, card);
-    head.appendChild(netLogo(h.r.n.key, h.r.n.name));
-    add("span", "", h.r.n.name, head);
-    add("span", "ov-usd", h.usd > 0 ? "≈ " + ovUsdText(h.usd) : t("ovNoPrice"), head);
-    for (const [main, detail, v, full, th] of h.lines) {
+    const head = add("div", "ov-head ov-toggle", undefined, card);
+    head.setAttribute("role", "button"); head.tabIndex = 0;
+    const isOpen = st.open.has(n.key);
+    head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    add("span", "ov-chev", isOpen ? "▾" : "▸", head);
+    head.appendChild(netLogo(n.key, n.name));
+    add("span", "", n.name, head);
+    const l = lines.get(n.key);
+    const native = st.light.get(n.key).native;
+    const right = st.reading.has(n.key) ? t("ovReadingNet") : l ? (l.usd > 0 ? "≈ " + ovUsdText(l.usd) : t("ovNoPrice"))
+      : `${shortAmount(ethers.formatEther(native || 0n))} ${n.currency || ""}`.trim();
+    add("span", "ov-usd", right, head);
+    const toggle = () => { if (st.open.has(n.key)) { st.open.delete(n.key); renderOverview(); } else ovOpenNet(n); };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    if (!isOpen) continue;
+    const r = st.full.get(n.key);
+    if (!r) continue;
+    if (r.err) { add("div", "ov-sub line-warn", t("ovFailed", { list: `${n.name} (${oneLine(r.err, 80)})` }), card); continue; }
+    if (r.absent) { add("div", "ov-sub", t("ovAbsent", { list: n.name }), card); continue; }
+    if (!l.lines.length && !l.spam) { add("div", "ov-sub", t("ovNothing", { list: n.name }), card); continue; }
+    for (const [main, detail, v, full, th] of l.lines) {
       const line = add("div", "ov-line", undefined, card);
       if (full) line.title = full;
       // The token's image where there is one (AUDIT N-1: only IPFS and the indexes' own hosts load by
@@ -4709,16 +5269,15 @@ function renderOverview() {
       add("div", "ov-sub", detail, left);
       add("span", "ov-usd", v === null ? "—" : "≈ " + ovUsdText(v), line);
     }
-    if (h.usd > 0 && h.unpriced) add("div", "ov-sub", t("ovUnpriced"), card);
-    if (h.spam) add("div", "ov-sub", t("ovSpam", { n: h.spam }), card);
-    const ix = h.r.a.indexer;
+    if (l.usd > 0 && l.unpriced) add("div", "ov-sub", t("ovUnpriced"), card);
+    if (l.spam) add("div", "ov-sub", t("ovSpam", { n: l.spam }), card);
+    const ix = r.a.indexer;
     if (ix && ix.err) add("div", "ov-sub line-warn", t("ovIxFail", { ix: ix.kind === "alchemy" ? "Alchemy" : "Blockscout", err: oneLine(ix.err, 120) }), card);
     else if (ix && ix.fallback) add("div", "ov-sub line-warn", t("ixFallback", { err: oneLine(ix.fallback, 120) }), card);
     else if (ix) add("div", "ov-sub", t("ovIxSrc", { ix: ix.kind === "alchemy" ? "Alchemy" : "Blockscout" }), card);
     // Alchemy gave the tokens, and neither it nor Blockscout the NFTs (the extension's key gets none from Alchemy).
     if (ix && !ix.err && ix.nftErr && !ix.nftSource) add("div", "ov-sub line-warn", t("ovNftFail", { err: oneLine(ix.nftErr, 120) }), card);
   }
-  if (empty.length) add("div", "ov-sub", t("ovNothing", { list: empty.join(", ") }));
   if (absent.length) add("div", "ov-sub", t("ovAbsent", { list: absent.join(", ") }));
   if (failed.length) add("div", "ov-sub line-warn", t("ovFailed", { list: failed.join(", ") }));
 }

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-nqwKq3E4wqWdrcWhDgN0jMS4B9NaGMxIQvdMDmdVJgY='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-Ltk2TjzcDJ10dqhc6Z/w8Got/xX4WO1EijomcsaA3Ac='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -557,13 +557,11 @@ function watchSigner(p) {
 }
 
 $("connectSigner").addEventListener("click", async () => {
-  let candidate = discoveredProviders.find(p => !/lukso|universal profile/i.test(p.info.name))?.provider;
-  if (!candidate && window.ethereum && window.ethereum !== window.lukso) candidate = window.ethereum;
-  // No wallet in this browser (a phone): MetaMask on the phone through WalletConnect (site-ui.js).
-  if (!candidate) {
-    try { candidate = await SiteUI.walletConnectSigner({ chain: getNetwork }); } catch (e) { candidate = null; }
-    if (!candidate) return;
-  }
+  // The signing wallet (site-ui.js, WALLET-BACKLOG 17): the only one in the browser, or the one chosen when
+  // there are several (remembered on this page); none: a wallet on the phone through WalletConnect.
+  let candidate = null;
+  try { candidate = (await SiteUI.browserSigner({ providers: discoveredProviders, chain: getNetwork, storeKey: "site.signerWallet.publish" }))?.provider || null; } catch (e) { candidate = null; }
+  if (!candidate) return;
   try {
     const accounts = await candidate.request({ method: "eth_requestAccounts" });
     signerAddress = accounts[0];
