@@ -31,7 +31,11 @@
       mmNoChain: "Questa rete non è nella connessione con il wallet (WalletConnect). Aggiungila in MetaMask, poi scollega e ricollega.",
       upsTitle: "📱 Collega l'app Universal Profiles",
       upsIntro: "Collega l'app <b>Universal Profiles</b> di LUKSO con WalletConnect: ogni transazione arriva nell'app, dove la controlli e la approvi. La chiave della UP resta nell'app: la pagina non la vede mai.",
-      upsNets: "Solo LUKSO: la connessione chiede LUKSO e LUKSO Testnet." },
+      upsNets: "Solo LUKSO: la connessione chiede LUKSO e LUKSO Testnet.",
+      pickTitle: "Con quale wallet firmi?", pickIntro: "Nel browser ci sono più wallet: scegli quello con l'account che deve firmare. La scelta resta ricordata su questa pagina.",
+      pickWc: "Un wallet sul telefono (WalletConnect)", pickWcSub: "MetaMask o un altro wallet sul telefono, con un QR code", pickLast: "ultimo usato",
+      pickLukso: "Il wallet di LUKSO", pickLuksoSub: "la UP firma con il suo controller: estensione Universal Profiles", pickLuksoApp: "L'app Universal Profiles (WalletConnect)",
+      pickLuksoAppSub: "la UP firma dal telefono, con l'app di LUKSO", pickCancel: "Annulla" },
     en: { riskTitle: "⚠️ Before you start", ok: "Continue", later: "Not now", reopen: "Read the warnings", gotIt: "Got it",
       accepted: "✅ Warnings accepted.", pending: "⚠️ Warnings not accepted yet: until you accept them the page does nothing.",
       read: "✅ Warnings read.", other: "Other networks and custom RPC:", here: "The UP exists on this network",
@@ -55,7 +59,11 @@
       mmNoChain: "This network is not in the connection with the wallet (WalletConnect). Add it in MetaMask, then disconnect and connect again.",
       upsTitle: "📱 Connect the Universal Profiles app",
       upsIntro: "Connect LUKSO's <b>Universal Profiles</b> app with WalletConnect: every transaction reaches the app, where you check and approve it. The UP's key stays in the app: the page never sees it.",
-      upsNets: "LUKSO only: the connection asks for LUKSO and LUKSO Testnet." },
+      upsNets: "LUKSO only: the connection asks for LUKSO and LUKSO Testnet.",
+      pickTitle: "Which wallet signs?", pickIntro: "There are several wallets in this browser: choose the one with the account that must sign. The choice is remembered on this page.",
+      pickWc: "A wallet on the phone (WalletConnect)", pickWcSub: "MetaMask or another wallet on the phone, with a QR code", pickLast: "last used",
+      pickLukso: "LUKSO's wallet", pickLuksoSub: "the UP signs with its controller: the Universal Profiles extension", pickLuksoApp: "The Universal Profiles app (WalletConnect)",
+      pickLuksoAppSub: "the UP signs from the phone, with LUKSO's app", pickCancel: "Cancel" },
   };
   const lang = () => (document.documentElement.lang === "en" ? "en" : "it");
   const tt = (k) => T[lang()][k];
@@ -647,5 +655,72 @@ a.sui-open-app.sui-alt { background: var(--chip); font-weight: 600; font-size: 1
     return upsOpen;
   }
 
-  window.SiteUI = { initialLang, saveLang, riskWindow, netPicker, clampNotes, upAddress, walletConnectSigner, upAppSigner };
+  // ---- choosing the signing wallet (WALLET-BACKLOG 17) ----
+  // providers: the page's EIP-6963 list ({ info, provider }). The wallets announced, LUKSO's left out unless
+  // `lukso` is set, then window.ethereum when nothing announced itself. One wallet: taken at once, as before;
+  // none: WalletConnect (a phone). Several (or LUKSO's offered too): a window lists them by the name and icon
+  // each announces, with WalletConnect, and remembers the choice for this page (its rdns). Resolves to
+  // { provider, kind: "eoa" | "up", name } or null when cancelled. kind "up": the account is a UP (LUKSO's
+  // wallet), whose transactions are executed by the wallet through the UP's Key Manager.
+  const LUKSO_RE = /lukso|universal profile/i;
+  async function browserSigner({ providers = [], chain, storeKey, lukso = false } = {}) {
+    const seen = new Set();
+    const list = [];
+    for (const d of providers) {
+      if (!d || !d.info || !d.provider || seen.has(d.provider)) continue;
+      seen.add(d.provider);
+      const isLukso = LUKSO_RE.test(String(d.info.name || "")) || d.provider === window.lukso;
+      if (isLukso && !lukso) continue;
+      list.push({ provider: d.provider, kind: isLukso ? "up" : "eoa", name: String(d.info.name || "?").slice(0, 60), rdns: String(d.info.rdns || d.info.name || ""), icon: String(d.info.icon || "") });
+    }
+    if (!list.some((x) => x.kind === "eoa") && window.ethereum && window.ethereum !== window.lukso && !seen.has(window.ethereum)) list.push({ provider: window.ethereum, kind: "eoa", name: "window.ethereum", rdns: "window.ethereum", icon: "" });
+    const wc = { kind: "eoa", name: "WalletConnect", rdns: "walletconnect", wc: true };
+    const luksoApp = { kind: "up", name: "Universal Profiles app", rdns: "lukso-app", wcUp: true };
+    const choices = list.concat([wc], lukso ? [luksoApp] : []);
+    const resolve = async (c) => {
+      if (!c) return null;
+      if (c.wc) { const p = await walletConnectSigner({ chain }).catch(() => null); return p ? { provider: p, kind: "eoa", name: "WalletConnect" } : null; }
+      if (c.wcUp) { const p = await upAppSigner({ chain }).catch(() => null); return p ? { provider: p, kind: "up", name: "Universal Profiles app" } : null; }
+      return { provider: c.provider, kind: c.kind, name: c.name };
+    };
+    if (list.length === 0 && !lukso) return resolve(wc);
+    if (list.length === 1 && !lukso) return resolve(list[0]);
+    const last = storeKey ? store.get(storeKey) : null;
+    addCss();
+    const back = document.createElement("div");
+    back.className = "sui-backdrop";
+    back.innerHTML = '<div class="sui-modal sui-info" role="dialog" aria-modal="true"><div class="sui-head"><div class="sui-title"></div></div><div class="sui-body"><div class="sui-dim sui-pick-intro" style="margin:0 0 10px"></div><div class="sui-pick"></div></div><div class="sui-foot"><div class="sui-btns"><button type="button" class="secondary sui-pick-cancel"></button></div></div></div>';
+    const $q = (sel) => back.querySelector(sel);
+    $q(".sui-title").textContent = tt("pickTitle");
+    $q(".sui-pick-intro").textContent = tt("pickIntro");
+    $q(".sui-pick-cancel").textContent = tt("pickCancel");
+    const ordered = choices.slice().sort((a, b) => (b.rdns === last) - (a.rdns === last));
+    const chosen = await new Promise((done) => {
+      for (const c of ordered) {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "sui-net"; btn.style.marginBottom = "8px";
+        const logo = document.createElement("span"); logo.className = "sui-logo";
+        // Only an inline image (data:): a wallet's icon never makes the page load something from elsewhere.
+        if (/^data:image\/(png|svg\+xml|webp|jpeg|gif)[;,]/i.test(c.icon || "")) { const im = document.createElement("img"); im.src = c.icon; im.alt = ""; logo.appendChild(im); }
+        else { logo.textContent = c.wc || c.wcUp ? "📱" : (c.name[0] || "?").toUpperCase(); logo.style.background = "var(--chip)"; }
+        const txt = document.createElement("span");
+        const name = c.wc ? tt("pickWc") : c.wcUp ? tt("pickLuksoApp") : c.kind === "up" ? `${tt("pickLukso")} (${c.name})` : c.name;
+        const sub = c.wc ? tt("pickWcSub") : c.wcUp ? tt("pickLuksoAppSub") : c.kind === "up" ? tt("pickLuksoSub") : "";
+        txt.textContent = name + (c.rdns === last ? ` · ${tt("pickLast")}` : "");
+        if (sub) { const sm = document.createElement("div"); sm.className = "sui-dim"; sm.style.marginTop = "2px"; sm.style.fontWeight = "400"; sm.textContent = sub; txt.appendChild(sm); }
+        btn.append(logo, txt);
+        btn.addEventListener("click", () => done(c));
+        $q(".sui-pick").appendChild(btn);
+      }
+      $q(".sui-pick-cancel").addEventListener("click", () => done(null));
+      document.body.appendChild(back);
+      document.body.classList.add("sui-open");
+    });
+    back.remove();
+    document.body.classList.remove("sui-open");
+    if (chosen && storeKey) store.set(storeKey, chosen.rdns);
+    return resolve(chosen);
+  }
+
+  window.SiteUI = { initialLang, saveLang, riskWindow, netPicker, clampNotes, upAddress, walletConnectSigner, upAppSigner, browserSigner };
 })();

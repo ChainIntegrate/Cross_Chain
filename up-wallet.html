@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-kkcFkBCB7WpvRlrpNAlfFKgcjaj+ZsS6y4P44I66DnE='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-IvS7doci3XHYqex/pPqKfZtPfEDJ5A1oq6uJ3eyb3/E='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -1249,6 +1249,8 @@ const I18N = {
     verifyWarn: (v) => `⚠️ Verifica del dominio WalletConnect: ${v.v}. Non è confermato che la richiesta venga dal sito dichiarato.`,
     verifyOk: "✅ Verifica del dominio WalletConnect: VALID.",
     verdictOk: "✅ Nessun avviso dai controlli del wallet",
+    pickWalletTitle: "Con quale wallet firmi?", pickWalletSub: "Nel browser ci sono più wallet: scegli quello con il controller della UP. La scelta resta ricordata.",
+    pickWalletCancel: "Annulla", pickWalletLast: "ultimo usato",
     ctSiwe: "Accesso a un sito (Sign-In with Ethereum, EIP-4361)", kSiweStatement: "Cosa dice il sito", kSiweSite: "Sito che chiede l'accesso",
     kSiweAccount: "Account", kSiweUri: "Indirizzo (URI)", kSiweChain: "Rete (Chain ID)", kSiweIssued: "Creato il", kSiweExpires: "Scade il",
     kSiweNotBefore: "Valido dal", kSiweNonce: "Nonce", kSiweRequest: "ID richiesta", kSiweResources: "Risorse", kSiweExact: "Testo firmato",
@@ -1760,6 +1762,8 @@ const I18N = {
     verifyWarn: (v) => `⚠️ WalletConnect domain verification: ${v.v}. It is not confirmed that the request comes from the declared site.`,
     verifyOk: "✅ WalletConnect domain verification: VALID.",
     verdictOk: "✅ No warning from the wallet's checks",
+    pickWalletTitle: "Which wallet signs?", pickWalletSub: "There are several wallets in this browser: choose the one with the UP's controller. The choice is remembered.",
+    pickWalletCancel: "Cancel", pickWalletLast: "last used",
     ctSiwe: "Sign-in to a site (Sign-In with Ethereum, EIP-4361)", kSiweStatement: "What the site says", kSiweSite: "Site asking for the sign-in",
     kSiweAccount: "Account", kSiweUri: "Address (URI)", kSiweChain: "Network (Chain ID)", kSiweIssued: "Issued at", kSiweExpires: "Expires at",
     kSiweNotBefore: "Valid from", kSiweNonce: "Nonce", kSiweRequest: "Request ID", kSiweResources: "Resources", kSiweExact: "Signed text",
@@ -2197,10 +2201,57 @@ const discoveredProviders = [];
 window.addEventListener("eip6963:announceProvider", (e) => discoveredProviders.push(e.detail));
 window.dispatchEvent(new Event("eip6963:requestProvider"));
 
+// The signing wallet (WALLET-BACKLOG 17): the only one announced (LUKSO's left out: the signer here is a
+// controller's own account), or, with several (MetaMask and Rabby, say), the one chosen in a small window, by the
+// name and icon it announces; remembered in this browser. In the extension and the app there is one: the key.
+const SIGNER_WALLET_KEY = "upwallet.signerWallet";
+async function chooseSignerWallet() {
+  const list = [], seen = new Set();
+  for (const d of discoveredProviders) {
+    if (!d || !d.provider || seen.has(d.provider) || /lukso|universal profile/i.test(String(d.info && d.info.name))) continue;
+    seen.add(d.provider);
+    list.push({ provider: d.provider, name: String(d.info.name || "?").slice(0, 60), rdns: String(d.info.rdns || d.info.name || ""), icon: String(d.info.icon || "") });
+  }
+  if (!list.length && window.ethereum && window.ethereum !== window.lukso) return window.ethereum;
+  if (list.length < 2) return list[0] ? list[0].provider : null;
+  let last = null;
+  try { last = localStorage.getItem(SIGNER_WALLET_KEY); } catch (e) { /* no storage */ }
+  list.sort((a, b) => (b.rdns === last) - (a.rdns === last));
+  const back = document.createElement("div");
+  back.className = "modal-backdrop";
+  const box = document.createElement("div"); box.className = "modal"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+  const head = document.createElement("div"); head.className = "modal-head";
+  const title = document.createElement("div"); title.className = "modal-title"; title.textContent = t("pickWalletTitle");
+  const sub = document.createElement("div"); sub.className = "modal-sub"; sub.textContent = t("pickWalletSub");
+  head.append(title, sub);
+  const body = document.createElement("div"); body.className = "modal-body";
+  const foot = document.createElement("div"); foot.className = "modal-foot";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "secondary"; cancel.textContent = t("pickWalletCancel");
+  foot.appendChild(cancel);
+  box.append(head, body, foot); back.appendChild(box);
+  const chosen = await new Promise((done) => {
+    for (const w of list) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "secondary"; b.style.cssText = "display:flex;align-items:center;gap:10px;width:100%;margin:0 0 8px;text-align:left;";
+      // Only an inline image (data:): a wallet's icon never makes the page load something from elsewhere.
+      if (/^data:image\/(png|svg\+xml|webp|jpeg|gif)[;,]/i.test(w.icon)) { const im = document.createElement("img"); im.src = w.icon; im.alt = ""; im.style.cssText = "width:24px;height:24px;border-radius:6px;"; b.appendChild(im); }
+      b.appendChild(document.createTextNode(w.name + (w.rdns === last ? ` · ${t("pickWalletLast")}` : "")));
+      b.addEventListener("click", () => done(w));
+      body.appendChild(b);
+    }
+    cancel.addEventListener("click", () => done(null));
+    document.body.appendChild(back);
+    document.body.classList.add("modal-open");
+  });
+  back.remove();
+  if ($("requestModal").hidden) document.body.classList.remove("modal-open");
+  if (chosen) { try { localStorage.setItem(SIGNER_WALLET_KEY, chosen.rdns); } catch (e) { /* asked again next time */ } }
+  return chosen ? chosen.provider : null;
+}
+
 $("connectSigner").addEventListener("click", async () => {
-  let candidate = discoveredProviders.find(p => !/lukso|universal profile/i.test(p.info.name))?.provider;
-  if (!candidate && window.ethereum && window.ethereum !== window.lukso) candidate = window.ethereum;
-  if (!candidate) { setStatus("complianceBox", t("noSignerFound"), "line-err"); return; }
+  const candidate = await chooseSignerWallet();
+  if (!candidate) { if (!signerProvider) setStatus("complianceBox", t("noSignerFound"), "line-err"); return; }
   try {
     const accounts = await candidate.request({ method: "eth_requestAccounts" });
     signerAddress = accounts[0];

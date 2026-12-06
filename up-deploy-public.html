@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-scM7XlH2YJq4Po1pufEfaVkKZbIuBAtoV4Nc8RHoCo4='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-S6ms5pPvUzD1L9Mej105WZAXTA8aI/tkldp5hR1J0Mo='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -880,15 +880,13 @@ function showSigner(netLabel = "") {
   });
 }
 async function connectSignerWallet() {
-  let candidate = discoveredProviders.find(p => !/lukso|universal profile/i.test(p.info.name))?.provider;
-  if (!candidate && window.ethereum && window.ethereum !== window.lukso) candidate = window.ethereum;
-  // No wallet in this browser (a phone): MetaMask on the phone through WalletConnect (site-ui.js).
+  // The signing wallet (site-ui.js, WALLET-BACKLOG 17): the only one in the browser, or the one chosen when
+  // there are several (remembered on this page); none: a wallet on the phone through WalletConnect.
+  let candidate = null;
+  try { candidate = (await SiteUI.browserSigner({ providers: discoveredProviders, chain: getNetwork, storeKey: "site.signerWallet.deploy" }))?.provider || null; } catch (e) { candidate = null; }
   if (!candidate) {
-    try { candidate = await SiteUI.walletConnectSigner({ chain: getNetwork }); } catch (e) { candidate = null; }
-    if (!candidate) {
-      if (!signerAddress) setSignerStatus(`<span class="empty">${t("notConnected")}</span>`);
-      return false;
-    }
+    if (!signerAddress) setSignerStatus(`<span class="empty">${t("notConnected")}</span>`);
+    return false;
   }
   try {
     // Ask the wallet to show its account picker every time, so the signer can be chosen (genesis

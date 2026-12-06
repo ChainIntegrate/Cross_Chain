@@ -830,13 +830,11 @@ const discoveredProviders = [];
 window.addEventListener("eip6963:announceProvider", (e) => discoveredProviders.push(e.detail));
 window.dispatchEvent(new Event("eip6963:requestProvider"));
 $("connectSigner").addEventListener("click", async () => {
-  let candidate = discoveredProviders.find(p => !/lukso|universal profile/i.test(p.info.name))?.provider;
-  if (!candidate && window.ethereum && window.ethereum !== window.lukso) candidate = window.ethereum;
-  // No wallet in this browser (a phone): MetaMask on the phone through WalletConnect (site-ui.js).
-  if (!candidate) {
-    try { candidate = await SiteUI.walletConnectSigner({ chain: getNetwork }); } catch (e) { candidate = null; }
-    if (!candidate) return;
-  }
+  // The signing wallet (site-ui.js, WALLET-BACKLOG 17): the only one in the browser, or the one chosen when
+  // there are several (remembered on this page); none: a wallet on the phone through WalletConnect.
+  let candidate = null;
+  try { candidate = (await SiteUI.browserSigner({ providers: discoveredProviders, chain: getNetwork, storeKey: "site.signerWallet.gasRelay" }))?.provider || null; } catch (e) { candidate = null; }
+  if (!candidate) return;
   try {
     const acc = await candidate.request({ method: "eth_requestAccounts" });
     signerAddress = acc[0] ? ethers.getAddress(acc[0]) : null;
