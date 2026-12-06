@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-jN1d+1EIYRtvJVQdfpjH7BCit6itWzgMr6SfGmnsfDI='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-BQ0rsq6fUu2x8w7/FO8frmbw3kbhhIlyxAO9yiOUnOc='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -1104,9 +1104,18 @@ const I18N = {
     benqiMint: (v) => `BENQI: deposita ${v.amount} nel mercato di prestito (ricevi qiAVAX, che maturano interessi)`,
     benqiStake: (v) => `BENQI: mette in staking ${v.amount} (ricevi sAVAX, staking liquido)`,
     kBenqiGet: "La UP riceve",
+    benqiRedeem: (v) => `BENQI: preleva dal mercato di prestito restituendo ${v.amount}`,
+    benqiRedeemUnderlying: (v) => `BENQI: preleva ${v.amount} dal mercato di prestito`,
+    benqiBurnt: "restituiti",
+    kBenqiOut: "Corrisponde a circa",
+    benqiUnlock: (v) => `BENQI: chiede lo sblocco di ${v.amount} (staking liquido)`,
+    benqiUnlockRedeem: (v) => `BENQI: riscatta gli AVAX dello sblocco n. ${v.index}`,
+    benqiUpCannotReceive: "🛑 BENQI invia gli AVAX con un trasferimento a gas limitato che una Universal Profile non può ricevere: il prelievo fallisce dalla UP. Per riprendere gli AVAX manda prima i qiAVAX a un tuo indirizzo normale (MetaMask, Rabby) e preleva da lì (si può solo senza prestiti aperti su BENQI con questa UP).",
+    benqiRedeemNote: "ℹ️ La simulazione mostra se il prelievo riesce: da una UP di solito no, per il motivo sopra.",
+    benqiUnstakeNote: "ℹ️ Lo sblocco dura circa 15 giorni, poi c'è una finestra di 2 giorni per riscattare. Fallo da un tuo indirizzo normale: manda prima lì gli sAVAX. Se una UP possa ricevere gli AVAX del riscatto non è verificato.",
     benqiToUp: "✅ I token ricevuti vanno alla UP che fa la chiamata (queste funzioni non hanno un destinatario da indicare).",
-    benqiMintNote: "ℹ️ Per riprendere gli AVAX serve un'altra operazione della UP (redeem). Un deposito può fare da garanzia per prestiti: attento ai prestiti aperti con questa UP.",
-    benqiStakeNote: "ℹ️ sAVAX cresce di valore rispetto ad AVAX. Per riavere AVAX: richiesta di sblocco a BENQI con un periodo di attesa (circa 15 giorni), oppure scambio su un DEX al prezzo del momento.",
+    benqiMintNote: "ℹ️ I qiAVAX restano nella UP e maturano interessi. Per riprendere gli AVAX vedi l'avviso sopra: il prelievo si fa da un indirizzo normale. Un deposito può fare da garanzia per prestiti: attento ai prestiti aperti con questa UP.",
+    benqiStakeNote: "ℹ️ sAVAX cresce di valore rispetto ad AVAX. Per riavere AVAX: richiesta di sblocco a BENQI con un periodo di attesa (circa 15 giorni), da fare da un tuo indirizzo normale dopo avergli mandato gli sAVAX, oppure scambio su un DEX al prezzo del momento.",
     hupUpdate: (v) => `hup.social: modifica il contenuto #${v.id} (nuova versione: ${v.meta}, commenti ${v.comments ? "consentiti" : "chiusi"})`,
     hupEditorOk: "✅ La modifica è a nome della tua UP.",
     hupEditorOther: (v) => `🛑 La modifica sarebbe a nome di ${v.who}, non della tua UP: se non sai perché, rifiuta.`,
@@ -1636,9 +1645,18 @@ const I18N = {
     benqiMint: (v) => `BENQI: deposit ${v.amount} into the lending market (you receive qiAVAX, which earn interest)`,
     benqiStake: (v) => `BENQI: stake ${v.amount} (you receive sAVAX, liquid staking)`,
     kBenqiGet: "The UP receives",
+    benqiRedeem: (v) => `BENQI: withdraw from the lending market by returning ${v.amount}`,
+    benqiRedeemUnderlying: (v) => `BENQI: withdraw ${v.amount} from the lending market`,
+    benqiBurnt: "returned",
+    kBenqiOut: "Worth about",
+    benqiUnlock: (v) => `BENQI: request the unlock of ${v.amount} (liquid staking)`,
+    benqiUnlockRedeem: (v) => `BENQI: redeem the AVAX of unlock no. ${v.index}`,
+    benqiUpCannotReceive: "🛑 BENQI sends AVAX with a gas-limited transfer that a Universal Profile cannot receive: the withdrawal fails from the UP. To get the AVAX back, first send the qiAVAX to an ordinary address of yours (MetaMask, Rabby) and withdraw from there (only possible with no open loan on BENQI with this UP).",
+    benqiRedeemNote: "ℹ️ The simulation shows whether the withdrawal succeeds: from a UP it usually does not, for the reason above.",
+    benqiUnstakeNote: "ℹ️ The unlock takes about 15 days, then there is a 2-day window to redeem. Do it from an ordinary address of yours: send the sAVAX there first. Whether a UP can receive the redemption's AVAX is not checked.",
     benqiToUp: "✅ The tokens received go to the UP making the call (these functions take no recipient).",
-    benqiMintNote: "ℹ️ Getting the AVAX back takes another operation of the UP (redeem). A deposit can back loans: mind any open loan with this UP.",
-    benqiStakeNote: "ℹ️ sAVAX grows in value against AVAX. To get AVAX back: an unlock request to BENQI with a waiting period (about 15 days), or a swap on a DEX at the current price.",
+    benqiMintNote: "ℹ️ The qiAVAX stay in the UP and earn interest. To get the AVAX back see the warning above: the withdrawal is done from an ordinary address. A deposit can back loans: mind any open loan with this UP.",
+    benqiStakeNote: "ℹ️ sAVAX grows in value against AVAX. To get AVAX back: an unlock request to BENQI with a waiting period (about 15 days), done from an ordinary address of yours after sending it the sAVAX, or a swap on a DEX at the current price.",
     hupUpdate: (v) => `hup.social: edit content #${v.id} (new version: ${v.meta}, comments ${v.comments ? "allowed" : "closed"})`,
     hupEditorOk: "✅ The edit is in the name of your UP.",
     hupEditorOther: (v) => `🛑 The edit would be in the name of ${v.who}, not your UP: unless you know why, reject it.`,
@@ -3128,23 +3146,49 @@ async function describeBenqi(c, dapp, value, data, rows, warnings, to) {
   const sel = data.slice(0, 10).toLowerCase();
   const avax = `${ethers.formatEther(value)} AVAX`;
   const call = (sig, args = []) => c.provider.call({ to, data: new ethers.Interface([`function ${sig} view returns (uint256)`]).encodeFunctionData(sig.split("(")[0], args) }).then((r) => BigInt(r)).catch(() => null);
-  let op, est = null, note;
+  let op, est = null, note, params, out = false;
+  // One uint256 argument (redeem, redeemUnderlying, requestUnlock): read exactly, else not this call.
+  const arg = data.length === 74 ? BigInt("0x" + data.slice(10)) : null;
   if (dapp === "BENQI qiAVAX" && sel === "0x1249c58b" && data.length === 10) {
     op = t("benqiMint", { amount: avax });
     const rate = await call("exchangeRateStored()");
     if (rate && rate > 0n) est = `${ethers.formatUnits(value * 10n ** 18n / rate, 8)} qiAVAX`;
-    note = "benqiMintNote";
+    note = "benqiMintNote"; params = `mint() payable · value ${avax}`;
+  } else if (dapp === "BENQI qiAVAX" && (sel === "0xdb006a75" || sel === "0x852a12e3") && arg !== null) {
+    // WALLET-BACKLOG 11: the withdrawal, decoded, and said that it fails from a UP.
+    const rate = await call("exchangeRateStored()");
+    if (sel === "0xdb006a75") {
+      op = t("benqiRedeem", { amount: `${ethers.formatUnits(arg, 8)} qiAVAX` });
+      if (rate && rate > 0n) est = `${ethers.formatEther(arg * rate / 10n ** 18n)} AVAX`;
+      params = `redeem(uint256) · ${arg}`;
+    } else {
+      op = t("benqiRedeemUnderlying", { amount: `${ethers.formatEther(arg)} AVAX` });
+      if (rate && rate > 0n) est = `${ethers.formatUnits(arg * 10n ** 18n / rate, 8)} qiAVAX ${t("benqiBurnt")}`;
+      params = `redeemUnderlying(uint256) · ${arg}`;
+    }
+    note = "benqiRedeemNote"; out = true;
   } else if (dapp === "BENQI sAVAX" && sel === "0x5bcb2fc6" && data.length === 10) {
     op = t("benqiStake", { amount: avax });
     const sh = await call("getSharesByPooledAvax(uint256)", [value]);
     if (sh !== null) est = `${ethers.formatEther(sh)} sAVAX`;
-    note = "benqiStakeNote";
+    note = "benqiStakeNote"; params = `submit() payable · value ${avax}`;
+  } else if (dapp === "BENQI sAVAX" && sel === "0xc9d2ff9d" && arg !== null) {
+    op = t("benqiUnlock", { amount: `${ethers.formatEther(arg)} sAVAX` });
+    const av = await call("getPooledAvaxByShares(uint256)", [arg]);
+    if (av !== null) est = `${ethers.formatEther(av)} AVAX`;
+    note = "benqiUnstakeNote"; params = `requestUnlock(uint256) · ${arg}`; out = true;
+  } else if (dapp === "BENQI sAVAX" && sel === "0xdb006a75" && arg !== null) {
+    op = t("benqiUnlockRedeem", { index: arg.toString() });
+    note = "benqiUnstakeNote"; params = `redeem(uint256) · ${arg}`; out = true;
   } else return null;
   rows.push([t("kCall"), op, {}]);
-  if (est) rows.push([t("kBenqiGet"), `${est} ${t("vaultPreview")}`, {}]);
-  rows.push([t("kParams"), `${sel === "0x1249c58b" ? "mint()" : "submit()"} payable · value ${avax}`, { block: true }]);
+  if (est) rows.push([t(out ? "kBenqiOut" : "kBenqiGet"), `${est} ${t("vaultPreview")}`, {}]);
+  rows.push([t("kParams"), params, { block: true }]);
   rows.push([t("kRaw"), data, { raw: true }]);
-  warnings.push([t("benqiToUp"), "line-ok"]);
+  if (!out) warnings.push([t("benqiToUp"), "line-ok"]);
+  // The lending market sends AVAX with a transfer limited to 2,300 gas, which a UP (a proxy whose receive
+  // runs code) cannot take: said before depositing, and in red on a withdrawal.
+  if (dapp === "BENQI qiAVAX") warnings.push([t("benqiUpCannotReceive"), sel === "0x1249c58b" ? "line-warn" : "line-danger"]);
   warnings.push([t(note), "line-dim"]);
   return op;
 }
