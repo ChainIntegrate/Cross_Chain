@@ -290,7 +290,13 @@ stays, marked "Done.", until those mentions are updated.
       address of its own with every permission), so either one makes a key an administrator; a daily-use key
       gets neither;
     - a check that the UP keeps at least one administrator after the change, and the same simulation and
-      re-reading as today.
+      re-reading as today;
+    - **on LUKSO, signed with LUKSO's own wallet** (the Universal Profiles extension, or its app through
+      WalletConnect), as "Authorize on LUKSO" does: the change sent as a transaction of the UP to itself
+      (`setDataBatch`), after checking that the controller behind the wallet has ADDCONTROLLER and
+      EDITPERMISSIONS; no genesis key imported into MetaMask. Today the page leaves LUKSO's wallet out and
+      needs a plain account (MetaMask, Rabby) that is an administrator. UP Wallet's keys stay daily-use keys:
+      connected, they can see the controllers, not change them (said so).
 
 ## Other pages
 
