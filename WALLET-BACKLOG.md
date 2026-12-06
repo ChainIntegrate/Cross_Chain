@@ -47,14 +47,14 @@ stays, marked "Done.", until those mentions are updated.
    of the extension, the app, the relayer and the CI (extension 0.2.9, app 0.10.4, Cross_Chain #267).
    Still open, to discuss: the password's key derivation, the device address from a link, the signing
    service and billing, the ethers update, the informational items. `AUDIT.md` gets the public summary.
-4. **With "Simulation only" on, a message signature says it is real** (2026-11-04, from a user on
+4. **Done (PR #269, 2026-12-06). With "Simulation only" on, a message signature says it is real** (2026-11-04, from a user on
    hup.social: with simulation on, three signatures and a post, asked whether simulation works).
    Simulation applies to transactions only; message signatures (personal_sign, typed data) cannot be
    simulated and are always real, as the note under the checkbox says, but easy to miss. When the
    checkbox is on, the request window of a signature shows at the top a line such as "Simulation does not
    apply to signatures: this one is real, and signed only if you press Sign the message", in both
    languages. The page only (the app and the extension take it with the page).
-5. **Low priority: changing network inside a WalletConnect session** (2026-11-04). Today the page keeps
+5. **Done (PR #269, 2026-12-06). Low priority: changing network inside a WalletConnect session** (2026-11-04). Today the page keeps
    one network per session: a dApp's `wallet_switchEthereumChain` is refused and the session closed, so
    moving between networks in a dApp (Morpho, Base to Arbitrum One) means connecting again. Two cases:
    - *a dApp that offers only another network, then asks to switch to the page's* (Tunnel,
@@ -68,7 +68,7 @@ stays, marked "Done.", until those mentions are updated.
      the checks per network, the site relayer's outstanding operations and the simulation must follow the
      new network, so it needs its own tests.
 
-6. **App and extension: the shared signing file pinned and checked** (2026-11-04, from aye_iye on
+6. **Done (2026-12-05: the app's CI checks the file at the extension's pinned commit; both release workflows print its SHA-256; both READMEs say what it covers). App and extension: the shared signing file pinned and checked** (2026-11-04, from aye_iye on
    hup.social: "is the signing file pinned or hashed anywhere, so people can check the APK and the
    extension really run the same code?"). Today `app/sign-plan.js` (app v0.10.0) and `ext/sign-plan.js`
    (extension v0.1.9) are identical (SHA-256 `baf80c6032648b3865477fb651668a84f7f0d28e8e4b2dd48faa4cb7b320eee3`),
@@ -80,7 +80,7 @@ stays, marked "Done.", until those mentions are updated.
    - the READMEs say what the hash covers: the source file. What runs is an esbuild bundle with ethers; a
      reproducible build, to check the APK and the zip themselves, is a later step.
 
-7. **A verdict in large type at the top of the request window** (2026-11-04, from mrfunny: after a few
+7. **Done (PR #269, 2026-12-06). A verdict in large type at the top of the request window** (2026-11-04, from mrfunny: after a few
    uses nobody reads the long text). The page already grades every note (`line-ok`, `line-warn`,
    `line-danger`, in `requestNotes` and the rows' `warn` class): `showRequestModal` shows first, in large
    type, a one-line verdict from the worst one, e.g. "✅ Conforme ai controlli del wallet: nessun avviso" /
@@ -104,7 +104,7 @@ stays, marked "Done.", until those mentions are updated.
    - signing service (private): `cross-chain-sponsor/audits/2026-11-04-review.md`.
    Items 6 and 7 above and the LUKSO page's three changes (Other pages, 1) are part of it.
 
-9. **Sign-in messages (SIWE, EIP-4361) laid out in the request window** (2026-11-04). Today a SIWE message
+9. **Done (PR #269, 2026-12-06). Sign-in messages (SIWE, EIP-4361) laid out in the request window** (2026-11-04). Today a SIWE message
    in `personal_sign` is shown as raw text; LUKSO's extension lays it out, with clickable links. Example to
    reproduce: the sign-ins of Track & Trace (`traceability.chainintegrate.it`). When the content is a valid
    EIP-4361 message:
@@ -118,7 +118,7 @@ stays, marked "Done.", until those mentions are updated.
    The page only; the app and the extension take it with the page. Together with item 7 (the verdict) and
    CC-06 of the 2026-11-04 review (the "same site" tick only with Verify VALID).
 
-10. **The gas relay's worst case closer to the real cost** (2026-11-15). With a paymaster the EntryPoint
+10. **Half done (PR #269, 2026-12-06: the maximum fee at 1.5 × the base fee plus the tip. Still open: the verification gas estimated per operation, which needs live tests on each served network). The gas relay's worst case closer to the real cost** (2026-11-15). With a paymaster the EntryPoint
     bounds an operation by (call gas + 3 × verification gas + preVerificationGas) × maximum fee, and the
     paymaster refuses it above its cap per operation; the page checks the same before using the relayer
     (`gas-relay-client.js`). Two of its values are wider than needed: the verification gas is a fixed
@@ -137,7 +137,7 @@ stays, marked "Done.", until those mentions are updated.
       run, and the worst case is about half of today's. The page only; the app and the extension take it with
       the page.
 
-11. **BENQI's lending market: the withdrawal decoded, and the UP warned before depositing** (2026-11-15).
+11. **Done (PR #269, 2026-12-06). BENQI's lending market: the withdrawal decoded, and the UP warned before depositing** (2026-11-15).
     The withdrawal of AVAX from qiAVAX (`0x5C04…Ef1c`, `redeemUnderlying(uint256)` `0x852a12e3`, and
     `redeem(uint256)` `0xdb006a75`) showed as an unrecognised call; the page decodes only the deposit
     (`mint()`). Its simulation from the UP failed: as in Compound, the market sends the AVAX with a transfer
@@ -242,7 +242,7 @@ stays, marked "Done.", until those mentions are updated.
     The prototype status stays said where it is said today (the name, the release notes, the README, the notice
     at first start): only GitHub's "Pre-release" label goes.
 
-15. **The "Every network" view: networks closed, each read when opened** (2026-11-24, from the maintainer;
+15. **Done (PR #269, 2026-12-06). The "Every network" view: networks closed, each read when opened** (2026-11-24, from the maintainer;
     not urgent). Today the overview reads all 9 networks at every opening and every "Refresh": each one's
     balance, tokens, NFTs, prices and positions. The token and NFT lists come from Alchemy on 6 of them with
     the site's key (free plan), shared by every visitor of the site and by the app: the only shared limit
@@ -253,7 +253,7 @@ stays, marked "Done.", until those mentions are updated.
     something. Fewer Alchemy calls per visit, a faster first view. The page only (the app and the extension
     take it with the page); the identity page could follow the same way.
 
-16. **An "Activity" list, and links to the explorer** (2026-11-25, from the maintainer; not urgent). Today
+16. **Done (PR #269, 2026-12-06). An "Activity" list, and links to the explorer** (2026-11-25, from the maintainer; not urgent). Today
     the page has no history: the box at the bottom is the session's log, kept in memory only, so it is
     gone when the page closes or reloads (the extension's side panel or tab closed, the app stopped by
     Android or restarted, the site reloaded). After a send it writes the transaction's explorer address as
@@ -268,7 +268,7 @@ stays, marked "Done.", until those mentions are updated.
     - the log's explorer addresses as links (small, can go first).
     The privacy notices (the app's, the site's) say what the device keeps.
 
-17. **Choosing the browser wallet when there are several** (2026-12-05, from the maintainer: with Rabby
+17. **Done (PR #269, 2026-12-06). Choosing the browser wallet when there are several** (2026-12-05, from the maintainer: with Rabby
     installed next to MetaMask, the Backup page's "connect" opened Rabby). The pages that sign with a browser
     wallet (`up-backup.html`, `up-deploy-public.html`, `up-nft-receiver.html`, `up-publish-implementation.html`,
     `up-test-operazione.html`, `up-wallet.html`, `gas-relay-page.js`) take the first wallet that announces
@@ -276,7 +276,7 @@ stays, marked "Done.", until those mentions are updated.
     (the name and icon each wallet announces) when connecting, the choice remembered per page. Until then:
     turn the other wallet off in `chrome://extensions` for the operation, then on again.
 
-18. **The Backup page: the controllers' permissions, one by one** (2026-12-05, from the maintainer). Today
+18. **Done (PR #269, 2026-12-06). The Backup page: the controllers' permissions, one by one** (2026-12-05, from the maintainer). Today
     the page adds a backup with the same permissions as the controller that signs, a UP Wallet device with a
     fixed daily-use set, renames and removes controllers; choosing single permissions is possible only in
     LUKSO's own app, and only on LUKSO. Proposed, on every network:
