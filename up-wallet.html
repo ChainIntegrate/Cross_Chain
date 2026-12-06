@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-db51d1xGPYse0AcWec/bolziLA98D23PPdnc/IvY4Tw='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-jN1d+1EIYRtvJVQdfpjH7BCit6itWzgMr6SfGmnsfDI='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -156,6 +156,14 @@
   .ov-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 4px; }
   .ov-line { align-items: center; }
   .ov-toggle { cursor: pointer; user-select: none; }
+  /* WALLET-BACKLOG 16: what this device did, kept on it, with links to the explorer. */
+  .act-item { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+  .act-item .act-head { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+  .act-item .act-kind { font-weight: 700; }
+  .act-item .act-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .act-item a, .act-links a, #log a { color: var(--accent); }
+  .act-links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin: 6px 0 4px; }
+  .act-st-done { color: var(--ok); } .act-st-failed { color: var(--err); } .act-st-unknown, .act-st-sent { color: var(--warn); }
   .ov-chev { width: 12px; color: var(--text-dim); }
   .ups-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
   .ups-row .ups-main { flex: 1; min-width: 0; }
@@ -359,6 +367,14 @@
   <div id="decodeHelp" class="decode-help" hidden></div>
   <div class="log-bar"><span class="log-title" data-i18n="logTitle">Messaggi</span><button id="logToggle" type="button" class="secondary small"></button></div>
   <div id="log" class="line-dim"></div>
+</div>
+
+<div class="panel" data-view="activity">
+  <h2 data-i18n="actTitle">Operazioni fatte da qui</h2>
+  <div class="note" data-i18n="actNote"></div>
+  <div id="actLinks" class="act-links"></div>
+  <div id="actList"></div>
+  <button type="button" id="actClear" class="secondary small" data-i18n="actClear" style="width:auto;">Cancella questo elenco</button>
 </div>
 
 <div class="panel" data-view="send">
@@ -1255,6 +1271,20 @@ const I18N = {
     verifyWarn: (v) => `⚠️ Verifica del dominio WalletConnect: ${v.v}. Non è confermato che la richiesta venga dal sito dichiarato.`,
     verifyOk: "✅ Verifica del dominio WalletConnect: VALID.",
     verdictOk: "✅ Nessun avviso dai controlli del wallet",
+    actTitle: "Operazioni fatte da qui",
+    actNote: "Le transazioni, le operazioni con il gas pagato dal sito e le firme fatte da questo browser o da questa app (le ultime 100 per UP). Restano solo qui, non vengono inviate a nessuno. Per la cronologia completa, anche delle operazioni fatte da altri dispositivi, apri la UP sull'explorer.",
+    actClear: "Cancella questo elenco",
+    actClearAsk: "Cancellare da questo dispositivo l'elenco delle operazioni di questa UP? Sulla blockchain non cambia nulla.",
+    actEmpty: "Nessuna operazione fatta da qui per questa UP.",
+    actOpen: "Apri nell'explorer",
+    actWhole: (v) => `Tutta la cronologia su ${v.net} (explorer)`,
+    actKind_tx: "Transazione",
+    actKind_relay: "Operazione (gas pagato dal sito)",
+    actKind_sign: "Firma",
+    actSt_sent: "inviata",
+    actSt_done: "fatta",
+    actSt_failed: "fallita",
+    actSt_unknown: "esito non noto",
     pickWalletTitle: "Con quale wallet firmi?", pickWalletSub: "Nel browser ci sono più wallet: scegli quello con il controller della UP. La scelta resta ricordata.",
     pickWalletCancel: "Annulla", pickWalletLast: "ultimo usato",
     ctSiwe: "Accesso a un sito (Sign-In with Ethereum, EIP-4361)", kSiweStatement: "Cosa dice il sito", kSiweSite: "Sito che chiede l'accesso",
@@ -1772,6 +1802,20 @@ const I18N = {
     verifyWarn: (v) => `⚠️ WalletConnect domain verification: ${v.v}. It is not confirmed that the request comes from the declared site.`,
     verifyOk: "✅ WalletConnect domain verification: VALID.",
     verdictOk: "✅ No warning from the wallet's checks",
+    actTitle: "Operations made from here",
+    actNote: "The transactions, the operations with the gas paid by the site and the signatures made from this browser or this app (the last 100 per UP). They stay here only and are sent to nobody. For the whole history, operations made from other devices included, open the UP on the explorer.",
+    actClear: "Clear this list",
+    actClearAsk: "Clear from this device the list of this UP's operations? Nothing changes on the blockchain.",
+    actEmpty: "No operation made from here for this UP.",
+    actOpen: "Open in the explorer",
+    actWhole: (v) => `Whole history on ${v.net} (explorer)`,
+    actKind_tx: "Transaction",
+    actKind_relay: "Operation (gas paid by the site)",
+    actKind_sign: "Signature",
+    actSt_sent: "sent",
+    actSt_done: "done",
+    actSt_failed: "failed",
+    actSt_unknown: "outcome unknown",
     pickWalletTitle: "Which wallet signs?", pickWalletSub: "There are several wallets in this browser: choose the one with the UP's controller. The choice is remembered.",
     pickWalletCancel: "Cancel", pickWalletLast: "last used",
     ctSiwe: "Sign-in to a site (Sign-In with Ethereum, EIP-4361)", kSiweStatement: "What the site says", kSiweSite: "Site asking for the sign-in",
@@ -2004,7 +2048,10 @@ function log(msg, cls) {
   if (toastDepth > 0 && msg && !/^—— /.test(msg)) { const f = String(msg).split("\n")[0]; $("busyMsg").textContent = f.length > 200 ? f.slice(0, 200) + "…" : f; }
   const l = document.createElement("div");
   if (cls) l.className = cls;
-  l.textContent = msg;
+  // An explorer address alone on its line is a link (WALLET-BACKLOG 16), opened outside the page.
+  if (/^https:\/\/[^\s"'<>]+$/.test(String(msg))) {
+    const a = document.createElement("a"); a.href = msg; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = msg; l.appendChild(a);
+  } else l.textContent = msg;
   if (cls === "line-err" || cls === "line-danger") {
     for (const e of $("log").querySelectorAll(".sticky-err")) e.classList.remove("sticky-err");
     l.classList.add("sticky-err");
@@ -3607,6 +3654,64 @@ async function checkAfter(p, provider) {
   try { await p.after(provider); } catch (e) { /* the operation is confirmed; this is only an extra reading */ }
 }
 
+// ---- what this device did (WALLET-BACKLOG 16): kept in this browser or app only, never sent anywhere; the last
+// 100 per UP. Each entry: when, network, kind, the site that asked, a summary, the hash and the outcome.
+const ACT_KEY = "upwallet.activity.v1", ACT_MAX = 100;
+function actLoad() { try { const j = JSON.parse(localStorage.getItem(ACT_KEY) || "{}"); return j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch (e) { return {}; } }
+function actSave(all) { try { localStorage.setItem(ACT_KEY, JSON.stringify(all)); } catch (e) { /* full or off: shown this time only */ } }
+function actAdd(c, kind, site, summary, hash) {
+  const all = actLoad(), k = c.up.toLowerCase();
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const url = hash ? getExplorerUrl(c.net, EXPLORER_PATH, hash) : null;
+  all[k] = [{ id, at: Date.now(), chainId: c.chainId, net: c.net.name, kind, site: oneLine(site, 120), summary: oneLine(summary, 200), hash: hash || null, url: url || null, status: hash ? "sent" : "done" }].concat(all[k] || []).slice(0, ACT_MAX);
+  actSave(all); renderActivity();
+  return id;
+}
+function actSet(c, id, status) {
+  const all = actLoad(), list = all[c.up.toLowerCase()] || [];
+  const e = list.find((x) => x.id === id);
+  if (e) { e.status = status; actSave(all); renderActivity(); }
+}
+function renderActivity() {
+  const box = $("actList"), links = $("actLinks");
+  if (!box) return;
+  box.textContent = ""; links.textContent = "";
+  const raw = $("upAddress").value.trim();
+  if (!ethers.isAddress(raw)) { const d = document.createElement("div"); d.className = "empty"; d.textContent = t("ovNoUp"); box.appendChild(d); return; }
+  const up = ethers.getAddress(raw);
+  const list = actLoad()[up.toLowerCase()] || [];
+  // The whole history, whatever device or controller made it: the UP's page on each network's explorer.
+  const nets = new Map();
+  const cur = getNetwork(); if (cur && cur.chainId) nets.set(cur.chainId, cur);
+  for (const e of list) { const n = NETWORKS.find((x) => x.chainId === e.chainId); if (n && !nets.has(n.chainId)) nets.set(n.chainId, n); }
+  for (const n of nets.values()) {
+    const u = getExplorerUrl(n, "/address/", up);
+    if (!u) continue;
+    const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = t("actWhole", { net: n.name }); links.appendChild(a);
+  }
+  if (!list.length) { const d = document.createElement("div"); d.className = "empty"; d.textContent = t("actEmpty"); box.appendChild(d); }
+  for (const e of list) {
+    const it = document.createElement("div"); it.className = "act-item";
+    const head = document.createElement("div"); head.className = "act-head";
+    const kind = document.createElement("span"); kind.className = "act-kind"; kind.textContent = t("actKind_" + e.kind);
+    const st = document.createElement("span"); st.className = "act-st-" + e.status; st.textContent = t("actSt_" + e.status);
+    head.append(kind, st);
+    const sub = document.createElement("div"); sub.className = "act-sub";
+    sub.textContent = `${new Date(e.at).toLocaleString(LANG === "it" ? "it-IT" : "en-US")} · ${e.net} · ${e.site}`;
+    const sum = document.createElement("div"); sum.textContent = e.summary;
+    it.append(head, sub, sum);
+    if (e.url && /^https:\/\//.test(e.url)) { const a = document.createElement("a"); a.href = e.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = t("actOpen"); it.appendChild(a); }
+    box.appendChild(it);
+  }
+}
+$("actClear").addEventListener("click", () => {
+  const raw = $("upAddress").value.trim();
+  if (!ethers.isAddress(raw) || !window.confirm(t("actClearAsk"))) return;
+  const all = actLoad(); delete all[raw.toLowerCase()]; actSave(all); renderActivity();
+});
+$("upAddress").addEventListener("change", renderActivity);
+renderActivity();
+
 $("sendBtn").addEventListener("click", busyWrap(async () => {
   if (!pending || pending.kind !== "tx") return;
   if (!riskAccepted()) { log(t("ackRequired"), "line-err"); return; }
@@ -3637,9 +3742,11 @@ $("sendBtn").addEventListener("click", busyWrap(async () => {
       log(t("txSentSummaryRelay", { value: p.valueText, to: p.to }), "line-dim");
       const explorerUrl = getExplorerUrl(c.net, EXPLORER_PATH, hash);
       if (explorerUrl) log(explorerUrl, "line-dim");
+      const actId = actAdd(c, "relay", sessionPeer(p.topic), t("txSentSummaryRelay", { value: p.valueText, to: p.to }), hash);
       // From here the operation exists on-chain: never ask to repeat it.
       clearPending();
       const res = await GasRelayClient.waitResult(c.provider, hash, prep.hash, { log, fmt: fmtCur });
+      actSet(c, actId, res.success ? "done" : res.unknown ? "unknown" : "failed");
       try {
         if (res.success) await respondResult(p.topic, p.id, hash);
         else await respondError(p.topic, p.id, `Operation failed${res.why ? ": " + res.why : ""}`, 5000);
@@ -3653,6 +3760,7 @@ $("sendBtn").addEventListener("click", busyWrap(async () => {
     log(t("txSentSummary", { value: p.valueText, to: p.to }), "line-dim");
     const explorerUrl = getExplorerUrl(p.c.net, EXPLORER_PATH, sent.hash);
     if (explorerUrl) log(explorerUrl, "line-dim");
+    const actId = actAdd(p.c, "tx", sessionPeer(p.topic), t("txSentSummary", { value: p.valueText, to: p.to }), sent.hash);
     // From here the transaction exists on-chain: never report it as failed or ask to repeat it.
     clearPending();
     // The dApp tracks the transaction by its hash; the transaction is the wrapped one.
@@ -3660,6 +3768,7 @@ $("sendBtn").addEventListener("click", busyWrap(async () => {
     catch (e) { log(t("txNotDelivered", { err: e.message || String(e) }), "line-danger"); }
     log(t("waiting"), "line-dim");
     const receipt = await waitReceipt(p.c.provider, sent.hash, signer.provider);
+    actSet(p.c, actId, !receipt ? "unknown" : receipt.status === 1 ? "done" : "failed");
     if (!receipt) log(t("txUnknown"), "line-warn");
     else if (receipt.status === 1) { log(t("txOk"), "line-ok"); await checkAfter(p, p.c.provider); }
     else log(t("txFailed"), "line-err");
@@ -3919,7 +4028,7 @@ async function handleSignRequest(topic, id, c, request, validation, reject) {
   // MetaMask shows the message again: compare. The phone key signs exactly what this window shows.
   if (!deviceKey()) log(t("signCompare", { c: compare }), "line-compare");
 
-  pending = { kind: "sign", topic, id, method: request.method, walletParams, hash, c };
+  pending = { kind: "sign", topic, id, method: request.method, walletParams, hash, c, compare };
   log(t("signReady"), "line-warn");
   showRequestModal("sign", t("actionTitleSign", { site: sessionPeer(topic) }), allRows);
 }
@@ -3957,6 +4066,7 @@ $("signBtn").addEventListener("click", async () => {
 
     await respondResult(p.topic, p.id, signature);
     log(t("signValid"), "line-ok");
+    actAdd(p.c, "sign", sessionPeer(p.topic), `${p.method}: ${oneLine(p.compare || "", 120)}`, null);
     clearPending();
   } catch (e) {
     await fail(t("genericError", { err: e.shortMessage || e.message }), "Signing failed");
