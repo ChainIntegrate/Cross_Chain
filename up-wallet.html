@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-Vg22XINJCfR08xpVsXESG6MjOaH+8UA/uif4+OUDNGQ='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-mSGCBIBsKQagJM5BcPvQfp2iYCbx0zqTSMBzT+ZAQOI='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -1072,9 +1072,23 @@ const I18N = {
     complianceLost: "❌ La verifica di compatibilità non è più verde (vedi pannello 3): richiesta rifiutata.",
     reqWrongFrom: (v) => `❌ La transazione non parte dalla UP (from = ${v.from}): rifiutata.`,
     reqCreate: "❌ Creazione di contratti non supportata: rifiutata.",
-    reqSelf: "❌ Transazione verso la UP stessa o verso il suo Key Manager: potrebbe cambiarne controller o permessi. Sempre rifiutata.",
+    reqSelf: "❌ Transazione verso il Key Manager della UP: potrebbe cambiarne controller o permessi. Sempre rifiutata.",
     reqSystem: (v) => `❌ Transazione verso ${v.name}, un contratto del gas relay del sito: nessuna dApp ha motivo di chiamarlo. Sempre rifiutata.`,
     reqNoCall: "❌ Il controller non ha il permesso CALL né SUPER_CALL: non può fare chiamate a contratti. Rifiutata.",
+    reqSelfFn: (v) => `❌ Chiamata della UP a sé stessa con la funzione ${v.sel}: verso la UP sono ammessi solo setData e setDataBatch (scrittura di dati). Rifiutata.`,
+    reqSelfBad: (v) => `❌ Scrittura di dati della UP non leggibile (${v.sel}): codifica non esatta, byte in più o elenchi di lunghezza diversa. Rifiutata.`,
+    reqSelfValue: "❌ Scrittura di dati della UP con un valore inviato: non ammessa. Rifiutata.",
+    reqSelfKey: (v) => `❌ La richiesta scrive la chiave ${v.key} (${v.what}): decide chi controlla la UP, i suoi permessi, le estensioni o i nomi dei controller. Da qui mai: tutta la richiesta è rifiutata.`,
+    reqNoSetData: "❌ Il controller non ha il permesso SETDATA né SUPER_SETDATA: non può scrivere i dati della UP. Rifiutata.",
+    relaySelfData: "la scrittura dei dati della UP la paga sempre il controller (il gas relay può solo chiamare contratti e inviare valore).",
+    updOp: (v) => `Scrive ${v.n} dato/i della UP (${v.fn})`,
+    updKey: (v) => `Chiave ${v.n}: ${v.name}`,
+    updLength: (v) => `${v.name}, numero di voci`,
+    updItem: (v) => `${v.name}, voce ${v.i}`,
+    updMapValue: (v) => `interfaccia ${v.iface}, indice ${v.i}`,
+    updLsp3: "LSP3Profile (nome, descrizione, immagini, link)",
+    updUnknownKey: "chiave non riconosciuta",
+    updNote: "ℹ️ Scrittura dei dati della UP: nessuna chiave tocca controller, permessi, estensioni o nomi dei controller. Il Key Manager verifica sulla blockchain che il controller possa scrivere queste chiavi (SETDATA con le chiavi permesse, oppure SUPER_SETDATA).",
     reqNoValue: "❌ Il controller non ha il permesso TRANSFERVALUE né SUPER_TRANSFERVALUE: non può inviare valore. Rifiutata.",
     kSite: "Sito", kVerify: "Verifica dominio", kNetwork: "Rete", kFrom: "Mittente (UP)", kTo: "Destinatario", kValue: "Valore (dalla UP)",
     kCall: "Operazione", kRaw: "Dati grezzi", kParams: "Parametri", rawShow: (v) => `Mostra (${v.n} byte)`, kSigner: "Firma (controller)", kKm: "Tramite Key Manager",
@@ -1651,9 +1665,23 @@ const I18N = {
     complianceLost: "❌ The compatibility check is no longer green (see panel 3): request rejected.",
     reqWrongFrom: (v) => `❌ The transaction does not come from the UP (from = ${v.from}): rejected.`,
     reqCreate: "❌ Contract creation is not supported: rejected.",
-    reqSelf: "❌ Transaction to the UP itself or to its Key Manager: it could change its controllers or permissions. Always rejected.",
+    reqSelf: "❌ Transaction to the UP's Key Manager: it could change its controllers or permissions. Always rejected.",
     reqSystem: (v) => `❌ Transaction to ${v.name}, a contract of the site's gas relay: no dApp has a reason to call it. Always rejected.`,
     reqNoCall: "❌ The controller has neither CALL nor SUPER_CALL: it cannot call contracts. Rejected.",
+    reqSelfFn: (v) => `❌ A call of the UP to itself with function ${v.sel}: only setData and setDataBatch (writing data) are allowed to the UP. Rejected.`,
+    reqSelfBad: (v) => `❌ A write of the UP's data that cannot be read (${v.sel}): not exactly encoded, extra bytes or lists of different lengths. Rejected.`,
+    reqSelfValue: "❌ A write of the UP's data that sends value: not allowed. Rejected.",
+    reqSelfKey: (v) => `❌ The request writes key ${v.key} (${v.what}): it decides who controls the UP, its permissions, extensions or the controllers' names. Never from here: the whole request is rejected.`,
+    reqNoSetData: "❌ The controller has neither SETDATA nor SUPER_SETDATA: it cannot write the UP's data. Rejected.",
+    relaySelfData: "a write of the UP's data is always paid by the controller (the gas relay can only call contracts and send value).",
+    updOp: (v) => `Writes ${v.n} data key(s) of the UP (${v.fn})`,
+    updKey: (v) => `Key ${v.n}: ${v.name}`,
+    updLength: (v) => `${v.name}, number of entries`,
+    updItem: (v) => `${v.name}, entry ${v.i}`,
+    updMapValue: (v) => `interface ${v.iface}, index ${v.i}`,
+    updLsp3: "LSP3Profile (name, description, images, links)",
+    updUnknownKey: "unrecognized key",
+    updNote: "ℹ️ A write of the UP's data: no key touches controllers, permissions, extensions or the controllers' names. The Key Manager checks on chain that the controller may write these keys (SETDATA with its allowed keys, or SUPER_SETDATA).",
     reqNoValue: "❌ The controller has neither TRANSFERVALUE nor SUPER_TRANSFERVALUE: it cannot send value. Rejected.",
     kSite: "Site", kVerify: "Domain verification", kNetwork: "Network", kFrom: "Sender (UP)", kTo: "Recipient", kValue: "Value (from the UP)",
     kCall: "Operation", kRaw: "Raw data", kParams: "Parameters", rawShow: (v) => `Show (${v.n} bytes)`, kSigner: "Signer (controller)", kKm: "Through Key Manager",
@@ -2038,7 +2066,7 @@ function t(key, vars) {
 // WALLET-BACKLOG.md and the patch with a fix (0.x: experimental). The Android app's and the browser
 // extension's builds write the Cross_Chain commit in PAGE_COMMIT, and they give their own version
 // (window.__upwalletAppVersion, then the "upwallet:version" event).
-const PAGE_VERSION = "0.15.0";
+const PAGE_VERSION = "0.15.1";
 const PAGE_COMMIT = null;
 function renderVersion() {
   const el = $("pageVersion"), app = window.__upwalletAppVersion;
@@ -3074,6 +3102,74 @@ function tokenSaysFalse(data, ret) {
   } catch (e) { return false; }
 }
 
+// A transaction from the UP to the UP itself, as some dApps send to write the profile's data (LSP3, LSP12,
+// LSP5...): only setData(bytes32,bytes) or setDataBatch(bytes32[],bytes[]), with no value, exactly encoded, and
+// with no key that governs who controls the UP. → { fn, keys, values } or { err, v }.
+const UP_DATA_IFACE = new ethers.Interface(["function setData(bytes32 dataKey, bytes dataValue)", "function setDataBatch(bytes32[] dataKeys, bytes[] dataValues)"]);
+const UP_DATA_BLOCKED = [
+  // [exact key or prefix, what it governs]
+  ["0xdf30dba06db6a30e65354d9a64c609861f089545ca58c6b4dbe31a5f338cb0e3", "AddressPermissions[]"],
+  ["0xdf30dba06db6a30e65354d9a64c60986", "AddressPermissions[]"],
+  ["0x4b80742de2bf", "AddressPermissions:*"],
+  ["0xcee78b4094da860110960000", "LSP17Extension"],
+  ["0x0cfc51aec37c55a4d0b1a65c6255c4bf2fbdf6277f3cc0730c45b828b6db8b47", "LSP1UniversalReceiverDelegate"],
+  ["0x0cfc51aec37c55a4d0b10000", "LSP1UniversalReceiverDelegate"],
+  // The controllers' names (up-backup.html): a label only, but renaming them could mislead (a genesis key
+  // called "lost phone"); given only from the site's own pages.
+  ["0x344e172b69e28979f8df0000", "UPWalletControllerName"],
+];
+function upDataWrite(data, value) {
+  if (value !== 0n) return { err: "reqSelfValue" };
+  const sel = String(data).slice(0, 10).toLowerCase();
+  let d = null;
+  try { d = UP_DATA_IFACE.parseTransaction({ data }); } catch (e) { d = null; }
+  if (!d) return { err: ["0x7f23690c", "0x97902421"].includes(sel) ? "reqSelfBad" : "reqSelfFn", v: { sel } };
+  // Exact: the arguments encoded again are the data, with nothing after them.
+  if (UP_DATA_IFACE.encodeFunctionData(d.name, d.args).toLowerCase() !== String(data).toLowerCase()) return { err: "reqSelfBad", v: { sel } };
+  const keys = d.name === "setData" ? [d.args[0]] : [...d.args[0]];
+  const values = d.name === "setData" ? [d.args[1]] : [...d.args[1]];
+  if (!keys.length || keys.length !== values.length) return { err: "reqSelfBad", v: { sel } };
+  for (const k of keys) {
+    const x = k.toLowerCase();
+    const hit = UP_DATA_BLOCKED.find(([p]) => x.startsWith(p));
+    if (hit) return { err: "reqSelfKey", v: { key: k, what: hit[1] } };
+  }
+  return { fn: d.name, keys, values };
+}
+// The keys a profile commonly writes, named, and their values read when the format is simple.
+function upDataKeyInfo(k, v) {
+  const x = k.toLowerCase(), u128 = (h) => { try { return ethers.dataLength(h) === 16 ? BigInt(h).toString() : null; } catch (e) { return null; } };
+  const addr = (h) => { try { return ethers.dataLength(h) === 20 ? ethers.getAddress(h) : null; } catch (e) { return null; } };
+  const arrays = [["0x7c8c3416d6cda87cd42c71ea1843df28ac4850354f988d55ee2eaa47b6dc05cd", "LSP12IssuedAssets[]"],
+    ["0x6460ee3c0aac563ccbf76d6e1d07bada78e3a9514e6382b736ed3f478ab7b90b", "LSP5ReceivedAssets[]"],
+    ["0x55482936e01da86729a45d2b87a6b1d3bc582bea0ec00e38bdb340e3af6f9f06", "LSP10Vaults[]"]];
+  for (const [key, name] of arrays) {
+    if (x === key) return { name: t("updLength", { name }), value: u128(v) ?? v };
+    if (x.startsWith(key.slice(0, 34))) return { name: t("updItem", { name, i: BigInt("0x" + x.slice(34)).toString() }), value: addr(v) ?? v };
+  }
+  const maps = [["0x74ac2555c10b9349e78f0000", "LSP12IssuedAssetsMap"], ["0x812c4334633eb816c80d0000", "LSP5ReceivedAssetsMap"], ["0x192448c3c0f88c7f238c0000", "LSP10VaultsMap"]];
+  for (const [prefix, name] of maps) {
+    if (x.startsWith(prefix)) {
+      const a = ethers.getAddress("0x" + x.slice(26));
+      const ok = ethers.dataLength(v) === 20;
+      return { name: `${name}:${a}`, value: ok ? t("updMapValue", { iface: ethers.dataSlice(v, 0, 4), i: BigInt(ethers.dataSlice(v, 4)).toString() }) : v };
+    }
+  }
+  if (x === LSP3_PROFILE_KEY) return { name: t("updLsp3"), value: v };
+  return { name: t("updUnknownKey"), value: v };
+}
+// Rows and notes for a write of the UP's data; returns the one-line label of the operation.
+function describeUpData(w, rows, warnings) {
+  const op = t("updOp", { n: w.keys.length, fn: w.fn });
+  rows.push([t("kCall"), op, {}]);
+  w.keys.forEach((k, i) => {
+    const info = upDataKeyInfo(k, w.values[i]);
+    rows.push([t("updKey", { n: i + 1, name: info.name }), `${k}\n→ ${info.value}`, { block: true }]);
+  });
+  warnings.push([t("updNote"), "line-dim"]);
+  return op;
+}
+
 // Fills rows/warnings for the request box and returns a one-line label of the operation for the log.
 async function describeCall(c, to, value, data, rows, warnings) {
   const cur = c.net.currency || "";
@@ -3706,7 +3802,16 @@ async function handleSendTransaction(topic, id, c, tx, validation, reject, after
   if (!tx.to) return reject(t("reqCreate"));
   if (!ethers.isAddress(tx.to)) return reject(t("genericError", { err: "invalid to" }));
   const to = ethers.getAddress(tx.to);
-  if (to === c.up || to === c.km) return reject(t("reqSelf"));
+  // The Key Manager: never. The UP itself: only setData / setDataBatch, no value, on keys that do not govern
+  // who controls the UP (upDataWrite); sent as KeyManager.execute(setData...) below, never through UP.execute.
+  if (to === c.km) return reject(t("reqSelf"));
+  let selfData = null;
+  if (to === c.up) {
+    let v0 = -1n;
+    try { v0 = BigInt(tx.value || 0); } catch (e) { /* refused below */ }
+    selfData = upDataWrite(tx.data || tx.input || "0x", v0);
+    if (selfData.err) return reject(t(selfData.err, selfData.v));
+  }
   // The gas relay's own contracts (EntryPoint, paymasters) are never a dApp's target (AUDIT L-6, W-H1 round).
   if (SEND_SYSTEM[to.toLowerCase()]) return reject(t("reqSystem", { name: SEND_SYSTEM[to.toLowerCase()] }));
   let value;
@@ -3714,7 +3819,8 @@ async function handleSendTransaction(topic, id, c, tx, validation, reject, after
   if (value < 0n) return reject(t("invalidValue"));
   const data = tx.data || tx.input || "0x";
   if (!ethers.isHexString(data)) return reject(t("genericError", { err: "invalid data" }));
-  if (data !== "0x" && !(c.perms & (P.CALL | P.SUPER_CALL))) return reject(t("reqNoCall"));
+  if (selfData) { if (!(c.perms & (P.SETDATA | P.SUPER_SETDATA))) return reject(t("reqNoSetData")); }
+  else if (data !== "0x" && !(c.perms & (P.CALL | P.SUPER_CALL))) return reject(t("reqNoCall"));
   if (value > 0n && !(c.perms & (P.TRANSFERVALUE | P.SUPER_TRANSFERVALUE))) return reject(t("reqNoValue"));
 
   const cur = c.net.currency || "";
@@ -3728,12 +3834,12 @@ async function handleSendTransaction(topic, id, c, tx, validation, reject, after
     const warnings = [];
     // The site relayer's check for this network, UP and controller, when it has not answered yet.
     await relayOption.ready();
-    const op = await describeCall(c, to, value, data, rows, warnings);
+    const op = selfData ? describeUpData(selfData, rows, warnings) : await describeCall(c, to, value, data, rows, warnings);
     const valueText = `${ethers.formatEther(value)} ${cur}`.trim();
     setDecodeHelp(op === t("unknownCall", { sel: data.slice(0, 10) }) ? { site: sessionPeer(topic), net: `${c.net.name} (chainId ${c.net.chainId})`, to, value: valueText, data } : null);
     // The request box is replaced by the next request: the log keeps what was asked.
     const toLabel = await labelAddress(c.provider, to, c.net.chainId);
-    log(t("txSummary", { to: toLabel, value: valueText, op, gas: t(relayOption.enabled() ? "sumGasSite" : "sumGasController") }), "line-compare");
+    log(t("txSummary", { to: toLabel, value: valueText, op, gas: t(relayOption.enabled() && !selfData ? "sumGasSite" : "sumGasController") }), "line-compare");
     rows.push([t("kKm"), c.km, {}], [t("kSigner"), c.signer, {}]);
     renderKv("requestBox", rows);
     for (const [w, cls] of warnings) log(w, cls);
@@ -3744,7 +3850,9 @@ async function handleSendTransaction(topic, id, c, tx, validation, reject, after
     // When the site relayer cannot take the operation (too much gas, above the cap, low deposit, not
     // ready), the request is not refused: the reason is shown and the controller can pay the gas instead.
     let relayWhy = null, prep = null;
-    if (relayOption.enabled()) {
+    // A write of the UP's data is the controller's own (the EntryPoint may only call and send value).
+    if (selfData && relayOption.enabled()) { relayWhy = t("relaySelfData"); log(t("relayFallback", { why: relayWhy }), "line-warn"); }
+    else if (relayOption.enabled()) {
       // Through the site relayer: the EntryPoint calls the UP (msg.sender for the dApp is still the UP),
       // the paymaster pays, the controller only signs a message.
       const ready = await GasRelayClient.check(c.provider, { chainId: c.chainId, up: c.up, signer: c.signer });
@@ -3783,9 +3891,10 @@ async function handleSendTransaction(topic, id, c, tx, validation, reject, after
       if (pend.state === "outstanding") return reject(GasRelayClient.text("pendingBlocksDirect", GasRelayClient.pendingView(pend.p)));
     } catch (e) { return reject(e.shortMessage || e.message); }
 
-    // Wrap: KeyManager.execute(UP.execute(CALL, to, value, data)): the dApp sees msg.sender = UP.
-    const inner = UP_IFACE.encodeFunctionData("execute", [0, to, value, data]);
-    const wrapped = KM_IFACE.encodeFunctionData("execute", [inner]);
+    // Wrap: KeyManager.execute(UP.execute(CALL, to, value, data)): the dApp sees msg.sender = UP. A write of
+    // the UP's own data goes to the Key Manager as it is (UP.execute to the UP itself would make the UP the
+    // caller, which has no permissions); the Key Manager checks SETDATA / AllowedERC725YDataKeys or SUPER_SETDATA.
+    const wrapped = KM_IFACE.encodeFunctionData("execute", [selfData ? data : UP_IFACE.encodeFunctionData("execute", [0, to, value, data])]);
 
     log(t("simulating"), "line-dim");
     let gas;
