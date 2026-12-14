@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-mSGCBIBsKQagJM5BcPvQfp2iYCbx0zqTSMBzT+ZAQOI='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-Eu1J/mMdwW3iCTNjDNTf5nmNPdpBAjVWa9iVp+b0jmc='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -2066,7 +2066,7 @@ function t(key, vars) {
 // WALLET-BACKLOG.md and the patch with a fix (0.x: experimental). The Android app's and the browser
 // extension's builds write the Cross_Chain commit in PAGE_COMMIT, and they give their own version
 // (window.__upwalletAppVersion, then the "upwallet:version" event).
-const PAGE_VERSION = "0.15.1";
+const PAGE_VERSION = "0.15.2";
 const PAGE_COMMIT = null;
 function renderVersion() {
   const el = $("pageVersion"), app = window.__upwalletAppVersion;
@@ -3990,6 +3990,7 @@ $("actClear").addEventListener("click", () => {
   const all = actLoad(); delete all[raw.toLowerCase()]; actSave(all); renderActivity();
 });
 $("upAddress").addEventListener("change", renderActivity);
+$("upAddress").addEventListener("input", renderActivity);   // typed, or another saved UP chosen (switchUp)
 renderActivity();
 
 $("sendBtn").addEventListener("click", busyWrap(async () => {
@@ -4978,6 +4979,9 @@ function showView(v, remember = true) {
   if (v === "all") $("netMore").open = true;
   if (v === "receive") renderReceive();
   if (v === "overview") openOverview();
+  // Drawn again when shown: at start the list was drawn before the last UP was set back (closed and opened
+  // again, the extension showed an empty list though the entries were kept).
+  if (v === "activity" || v === "all") renderActivity();
   if (v !== "home" && v !== "all") window.scrollTo(0, 0);
   fabState();
 }
