@@ -299,6 +299,14 @@ stays, marked "Done.", until those mentions are updated.
       needs a plain account (MetaMask, Rabby) that is an administrator. UP Wallet's keys stay daily-use keys:
       connected, they can see the controllers, not change them (said so).
 
+19. **Extension permissions act as the profile** (2026-12-15, from LUKSO's documentation,
+    [lukso-network/docs#1399](https://github.com/lukso-network/docs/pull/1399); `AUDIT.md` section 20). Done in the
+    site with page 0.15.3 (PR #274): the Backup page warns for CHANGEOWNER, ADDCONTROLLER, EDITPERMISSIONS,
+    ADDEXTENSIONS and CHANGEEXTENSIONS, and says so on a non-admin controller's card; UP Wallet's "privileged"
+    note counts the extensions. Done in the wallets' code (extension `d488a2d`, app `0a3ccbc`): the signing
+    window shows in red a write of an LSP17 extension or of the LSP1 Universal Receiver Delegate. To do: both
+    reach users with the next releases, with `UPSTREAM.json` pinned to the merge of PR #274.
+
 ## Other pages
 
 1. **Done. The LUKSO authorization page: live tests, then the review** (2026-11-03). `up-authorize-lukso.html`

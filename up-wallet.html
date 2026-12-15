@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-Eu1J/mMdwW3iCTNjDNTf5nmNPdpBAjVWa9iVp+b0jmc='">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ 'sha256-Ds8RnYvAMDCE77c/QCgNeIILQFHw1SnoyoIj2TxmYzA='">
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
@@ -524,7 +524,9 @@ const PERMISSION_BITS = [
 ];
 const P = Object.fromEntries(PERMISSION_BITS.map((n, i) => [n, 1n << BigInt(i)]));
 // ERC4337: a 32-byte personal_sign by this controller authorizes an operation of the UP (AUDIT 2026-10-02 H-2).
-const PRIVILEGED = P.CHANGEOWNER | P.ADDCONTROLLER | P.EDITPERMISSIONS | P.SUPER_DELEGATECALL | P.DELEGATECALL | P.ERC4337;
+// ADDEXTENSIONS / CHANGEEXTENSIONS too (lukso-network/docs#1399): an extension is called by the UP as msg.sender, so
+// these act as the UP (its tokens, approvals, settings), with no AllowedCalls or AllowedERC725YDataKeys limit.
+const PRIVILEGED = P.CHANGEOWNER | P.ADDCONTROLLER | P.EDITPERMISSIONS | P.ADDEXTENSIONS | P.CHANGEEXTENSIONS | P.SUPER_DELEGATECALL | P.DELEGATECALL | P.ERC4337;
 const PERM_PREFIX = "0x4b80742de2bf82acb3630000"; // LSP6 AddressPermissions:Permissions:<address>
 const ERC1271_MAGIC = "0x1626ba7e";
 const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
@@ -1015,7 +1017,7 @@ const I18N = {
     nftNoCode: (v) => `no: l'estensione registrata (${v.ext}) non ha codice su questa rete. Gli acquisti e i trasferimenti \"sicuri\" verso la UP falliranno. Vedi la pagina «Ricezione NFT sulla UP» (up-nft-receiver.html).`,
     gasLow: (v) => `⚠️ ${v.bal}: senza moneta della rete il controller non può pagare il gas`,
     verdictOk: "✅ UP e controller compatibili su questa rete: puoi collegare una dApp.",
-    verdictPrivileged: "ℹ️ Questo controller ha anche permessi di amministrazione della UP (controller e permessi): proteggi bene la sua chiave.",
+    verdictPrivileged: "ℹ️ Questo controller ha anche permessi di amministrazione della UP (controller, permessi o estensioni, che fanno agire la UP al suo posto): proteggi bene la sua chiave.",
     verdict4337Only: "ℹ️ Questo controller ha il permesso 4337: una sua firma basta ad autorizzare operazioni della UP (con il gas pagato dal sito). Non può gestire controller o permessi, ma può muovere i fondi: proteggi bene la sua chiave.",
     verdictNoUse: "❌ Il controller non ha permessi utili per le dApp (né chiamate, né invio di valore, né firme).",
     verdictFail: "❌ Verifica non superata: correggi il punto in rosso qui sopra. Il collegamento a una dApp resta disattivato.",
@@ -1610,7 +1612,7 @@ const I18N = {
     nftNoCode: (v) => `no: the registered extension (${v.ext}) has no code on this network. Purchases and \"safe\" transfers to the UP will fail. See the \"NFT reception on the UP\" page (up-nft-receiver.html).`,
     gasLow: (v) => `⚠️ ${v.bal}: without the network's coin the controller cannot pay for gas`,
     verdictOk: "✅ UP and controller are compatible on this network: you can connect a dApp.",
-    verdictPrivileged: "ℹ️ This controller also has admin permissions on the UP (controllers and permissions): protect its key well.",
+    verdictPrivileged: "ℹ️ This controller also has admin permissions on the UP (controllers, permissions or extensions, which make the UP act for it): protect its key well.",
     verdict4337Only: "ℹ️ This controller has the 4337 permission: its signature alone authorizes operations of the UP (with the gas paid by the site). It cannot manage controllers or permissions, but it can move the funds: protect its key well.",
     verdictNoUse: "❌ The controller has no permission useful for dApps (no calls, no value transfers, no signatures).",
     verdictFail: "❌ Check failed: fix the item in red above. Connecting a dApp stays disabled.",
@@ -2066,7 +2068,7 @@ function t(key, vars) {
 // WALLET-BACKLOG.md and the patch with a fix (0.x: experimental). The Android app's and the browser
 // extension's builds write the Cross_Chain commit in PAGE_COMMIT, and they give their own version
 // (window.__upwalletAppVersion, then the "upwallet:version" event).
-const PAGE_VERSION = "0.15.2";
+const PAGE_VERSION = "0.15.3";
 const PAGE_COMMIT = null;
 function renderVersion() {
   const el = $("pageVersion"), app = window.__upwalletAppVersion;
